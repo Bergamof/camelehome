@@ -1,6 +1,6 @@
 name: Release
 
-# Lancé à la main : calcule la version, construit l'APK signé, pose le tag et publie la release.
+# Lancé à la main : calcule la version, construit l'APK, le signe, pose le tag et publie la release.
 on:
   workflow_dispatch:
     inputs:
@@ -17,15 +17,28 @@ concurrency:
   group: release
 
 jobs:
-  release:
-    name: Publier
+  # Gradle et ses dépendances ne voient ni la clé de signature ni un jeton d'écriture.
+  build:
+    name: Construire
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: La CI de ce commit doit être verte
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ok=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --status success --json databaseId -q length)
+          if [ "$ok" = 0 ]; then
+            echo "::error::Pas de CI réussie sur $GITHUB_SHA : attendre ou corriger avant de publier."
+            exit 1
+          fi
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with: { java-version-file: .sdkmanrc, distribution: temurin }
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
@@ -35,13 +48,37 @@ jobs:
           TYPE: ${{ inputs.type }}
         run: |
           last=$(git tag --list 'v*' --sort=-v:refname | head -1)
-          version=$(python3 ci/release.py "$TYPE" --last-tag "$last" --notes "$RUNNER_TEMP/notes.md")
+          version=$(python3 ci/release.py "$TYPE" --last-tag "$last" --notes notes.md)
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Tests
-        run: ./gradlew testDebugUnitTest
-      - name: APK signé
+      - name: APK non signé
         env:
           VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ./gradlew testDebugUnitTest assembleRelease -PappVersion="$VERSION"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk unsigned.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release
+          path: |
+            unsigned.apk
+            notes.md
+            CHANGELOG.md
+
+  publish:
+    name: Signer et publier
+    needs: build
+    runs-on: ubuntu-latest
+    # Les secrets de signature peuvent être rangés dans cet environnement, limité à main.
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: release, path: out }
+      - name: Signature
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -51,20 +88,24 @@ jobs:
             echo "::error::Secret KEYSTORE_BASE64 absent : voir « Publier une version » dans le README."
             exit 1
           fi
-          export KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
-          echo "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_FILE"
-          ./gradlew assembleRelease -PappVersion="$VERSION" --no-configuration-cache
-          "$ANDROID_HOME"/build-tools/37.0.0/apksigner verify app/build/outputs/apk/release/app-release.apk
-          cp app/build/outputs/apk/release/app-release.apk "camelehome-$VERSION.apk"
-          rm "$KEYSTORE_FILE"
+          keystore="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$keystore"' EXIT
+          echo "$KEYSTORE_BASE64" | base64 -d > "$keystore"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/apksigner" sign --ks "$keystore" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --out "camelehome-$VERSION.apk" out/unsigned.apk
+          "$tools/apksigner" verify "camelehome-$VERSION.apk"
       - name: Tag et release GitHub
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.build.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          cp out/CHANGELOG.md CHANGELOG.md
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "chore(release): $VERSION"
+          git add CHANGELOG.md
+          git commit -m "chore(release): $VERSION"
           git tag "v$VERSION"
           git push --atomic origin HEAD:main "v$VERSION"
-          gh release create "v$VERSION" "camelehome-$VERSION.apk" --title "Caméléhome $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" "camelehome-$VERSION.apk" --title "Caméléhome $VERSION" --notes-file out/notes.md

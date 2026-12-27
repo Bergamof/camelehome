@@ -92,6 +92,8 @@ class FakeCards : CardSource {
 }
 
 class FakeWidgets : WidgetGateway {
+    override fun exists(widgetId: Int) = true
+
     val removed = mutableListOf<Int>()
 
     override fun providers() = listOf(WidgetProvider("a/b", 0, "Courrier", MAIL.key.packageName, 120))

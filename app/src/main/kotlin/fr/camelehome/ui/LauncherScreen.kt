@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.camelehome.domain.HomeLayout
+import fr.camelehome.domain.Posture
 import fr.camelehome.notifications.badgeCounts
 import fr.camelehome.ui.appmenu.AppMenu
 import fr.camelehome.ui.common.Badges
@@ -29,9 +30,11 @@ fun LauncherScreen(model: LauncherViewModel, host: HostActions) {
     val library by model.library.collectAsStateWithLifecycle()
     val view by model.viewState.collectAsStateWithLifecycle()
     val home by model.home.state.collectAsStateWithLifecycle()
-    LifecycleResumeEffect(model) {
-        model.home.resume()
-        onPauseOrDispose {}
+    // Ni import ni localisation tant que l'accueil n'est pas à l'écran.
+    val atHome = view.screen == Screen.HOME && library.settings.onboardingDone
+    LifecycleResumeEffect(model, atHome) {
+        if (atHome) model.home.resume()
+        onPauseOrDispose { model.home.pause() }
     }
     BackHandler(enabled = view.screen != Screen.HOME) {
         when {
@@ -53,12 +56,19 @@ fun LauncherScreen(model: LauncherViewModel, host: HostActions) {
                         library.loaded && !library.settings.onboardingDone ->
                             OnboardingScreen(host, model.preferences::finishOnboarding)
                         view.screen == Screen.DRAWER ->
-                            DrawerScreen(library, view, model, layout.drawerHasGroupPane)
+                            DrawerScreen(
+                                library,
+                                view,
+                                model,
+                                layout.drawerHasGroupPane,
+                                splitOnFold = home.posture == Posture.BOOK,
+                            )
                         view.screen == Screen.SETTINGS -> SettingsScreen(library, model, host)
                         else -> HomeScreen(library, home, model, layout, host)
                     }
                     library.apps.firstOrNull { it.key == view.menuApp }?.let {
-                        AppMenu(it, library, model, view.screen == Screen.HOME, home.placeId)
+                        val reason = home.suggestions.firstOrNull { s -> s.app == it.key.encode() }?.reason
+                        AppMenu(it, library, model, view.screen == Screen.HOME, home.placeId, reason)
                     }
                 }
             }

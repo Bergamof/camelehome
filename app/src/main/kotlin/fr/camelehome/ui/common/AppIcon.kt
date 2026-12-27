@@ -3,6 +3,7 @@ package fr.camelehome.ui.common
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,18 +44,20 @@ fun AppTile(
     modifier: Modifier = Modifier,
     selected: Boolean? = null,
 ) {
-    val icon by produceState(initialValue = null as androidx.compose.ui.graphics.ImageBitmap?, app) {
+    val icon by produceState(initialValue = model.cachedIcon(app.key), app) {
         value = model.icon(app.key)
     }
     val highlight = if (selected == true) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+    val outline = if (selected == true) MaterialTheme.colorScheme.primary else Color.Transparent
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(highlight)
+            .border(if (selected == true) 2.dp else 0.dp, outline, RoundedCornerShape(16.dp))
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
-                onLongClickLabel = stringResource(R.string.app_menu),
+                onLongClickLabel = stringResource(if (selected == null) R.string.app_menu else R.string.check),
             )
             .semantics { if (selected != null) this.selected = selected }
             .fillMaxWidth()

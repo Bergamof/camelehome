@@ -46,5 +46,7 @@ class AndroidWidgets(private val context: Context) : WidgetGateway {
         }
     }
 
+    override fun exists(widgetId: Int): Boolean = info(widgetId) != null
+
     override fun remove(widgetId: Int) = host.deleteAppWidgetId(widgetId)
 }

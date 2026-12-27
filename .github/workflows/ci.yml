@@ -65,6 +65,11 @@ jobs:
         with: { java-version-file: .sdkmanrc, distribution: temurin }
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       - run: ./gradlew assembleDebug assembleRelease
+      - name: L'APK ne demande pas l'accès à Internet
+        run: |
+          permissions=$("$ANDROID_HOME"/build-tools/37.0.0/aapt2 dump permissions app/build/outputs/apk/release/*.apk)
+          echo "$permissions"
+          ! grep -q 'android.permission.INTERNET' <<<"$permissions"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: apk-debug

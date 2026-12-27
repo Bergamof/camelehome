@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +41,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import fr.camelehome.R
 import fr.camelehome.domain.AppGroup
@@ -52,6 +54,7 @@ import fr.camelehome.ui.LauncherViewModel
 import fr.camelehome.ui.LibraryState
 import fr.camelehome.ui.ViewState
 import fr.camelehome.ui.common.AppTile
+import fr.camelehome.ui.common.ConfirmDialog
 import fr.camelehome.ui.common.LocalBadges
 import fr.camelehome.ui.common.NameDialog
 import fr.camelehome.ui.common.NotificationBadge
@@ -64,6 +67,7 @@ fun DrawerScreen(
     model: LauncherViewModel,
     groupPane: Boolean,
     modifier: Modifier = Modifier,
+    splitOnFold: Boolean = false,
 ) {
     val sections = remember(library, view.query) {
         drawerSections(
@@ -89,10 +93,14 @@ fun DrawerScreen(
             sections.any { it.group != null }
         if (showPane) {
             Row(Modifier.fillMaxSize()) {
-                GroupPane(sections, view, model)
+                // Tenu comme un livre : un volet de chaque côté du pli, rien dessus.
+                GroupPane(sections, view, model, if (splitOnFold) Modifier.weight(1f) else Modifier.width(220.dp))
+                if (splitOnFold) Spacer(Modifier.width(32.dp))
                 val shown = sections.filter { view.shownGroup == null || it.group?.id == view.shownGroup }
                 AppGrid(shown.ifEmpty { sections }, view, model, Modifier.weight(1f))
             }
+        } else if (view.query.isNotBlank() && sections.all { it.apps.isEmpty() }) {
+            Text(stringResource(R.string.no_result), Modifier.padding(24.dp))
         } else {
             AppGrid(sections, view, model, Modifier.fillMaxSize())
         }
@@ -205,8 +213,8 @@ private fun GroupMenu(groups: List<AppGroup>, model: LauncherViewModel, onNewGro
 }
 
 @Composable
-private fun GroupPane(sections: List<DrawerSection>, view: ViewState, model: LauncherViewModel) {
-    LazyColumn(Modifier.width(220.dp).fillMaxHeight().padding(horizontal = 8.dp)) {
+private fun GroupPane(sections: List<DrawerSection>, view: ViewState, model: LauncherViewModel, modifier: Modifier) {
+    LazyColumn(modifier.fillMaxHeight().padding(horizontal = 8.dp)) {
         item {
             NavigationDrawerItem(
                 label = { Text(stringResource(R.string.all_groups)) },
@@ -261,12 +269,17 @@ private fun AppGrid(sections: List<DrawerSection>, view: ViewState, model: Launc
 
 @Composable
 private fun SectionHeader(group: AppGroup?, apps: List<AppInfo>, collapsed: Boolean, model: LauncherViewModel) {
-    var menu by remember { mutableStateOf(false) }
-    var renaming by rememberSaveable { mutableStateOf(false) }
+    val state = stringResource(if (collapsed) R.string.collapsed else R.string.expanded)
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (group != null) Modifier.clickable { model.toggleCollapsed(group.id) } else Modifier)
+            .then(
+                if (group == null) {
+                    Modifier
+                } else {
+                    Modifier.semantics { stateDescription = state }.clickable { model.toggleCollapsed(group.id) }
+                },
+            )
             .heightIn(min = 48.dp)
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -282,29 +295,36 @@ private fun SectionHeader(group: AppGroup?, apps: List<AppInfo>, collapsed: Bool
             val counts = LocalBadges.current.counts
             NotificationBadge(apps.sumOf { counts[BadgeKey(it.key.packageName, it.key.userSerial)] ?: 0 })
         }
-        if (group != null) {
-            TextButton(onClick = { menu = true }) {
-                Text(stringResource(R.string.edit))
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.rename)) },
-                        onClick = {
-                            menu = false
-                            renaming = true
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.delete_group)) },
-                        onClick = {
-                            menu = false
-                            model.options.deleteGroup(group.id)
-                        },
-                    )
-                }
-            }
+        if (group != null) GroupEditMenu(group, model)
+    }
+}
+
+/** Renommer ou supprimer un groupe. */
+@Composable
+private fun GroupEditMenu(group: AppGroup, model: LauncherViewModel) {
+    var menu by remember { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { menu = true }) {
+        Text(stringResource(R.string.edit))
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.rename)) },
+                onClick = {
+                    menu = false
+                    renaming = true
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.delete_group)) },
+                onClick = {
+                    menu = false
+                    deleting = true
+                },
+            )
         }
     }
-    if (renaming && group != null) {
+    if (renaming) {
         NameDialog(
             title = stringResource(R.string.rename),
             initial = group.name,
@@ -313,6 +333,17 @@ private fun SectionHeader(group: AppGroup?, apps: List<AppInfo>, collapsed: Bool
                 model.options.renameGroup(group.id, it)
             },
             onDismiss = { renaming = false },
+        )
+    }
+    if (deleting) {
+        ConfirmDialog(
+            title = stringResource(R.string.delete_group),
+            confirm = stringResource(R.string.delete_group),
+            onConfirm = {
+                deleting = false
+                model.options.deleteGroup(group.id)
+            },
+            onDismiss = { deleting = false },
         )
     }
 }

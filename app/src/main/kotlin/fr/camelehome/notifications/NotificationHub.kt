@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.RemoteInput
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.UserManager
 import android.service.notification.NotificationListenerService
@@ -60,10 +61,13 @@ object NotificationHub : NotificationSource {
             ongoing = source.isOngoing,
             silent = ranked && ranking.importance < NotificationManager.IMPORTANCE_DEFAULT,
             actions = notification.actions.orEmpty().mapIndexed { index, action ->
-                NotificationAction(index, action.title?.toString().orEmpty(), !action.remoteInputs.isNullOrEmpty())
+                NotificationAction(index, action.title?.toString().orEmpty(), action.freeInput() != null)
             }.filter { it.label.isNotEmpty() },
         )
     }
+
+    /** Seul un champ qui accepte un texte libre permet de répondre. */
+    private fun Notification.Action.freeInput() = remoteInputs?.firstOrNull { it.allowFreeFormInput }
 
     override fun open(id: String): Boolean {
         val notification = originals[id] ?: return false
@@ -78,23 +82,31 @@ object NotificationHub : NotificationSource {
 
     override fun act(id: String, actionIndex: Int, reply: String?): Boolean {
         val action = originals[id]?.actions?.getOrNull(actionIndex)
-        val intent = action?.actionIntent ?: return false
-        val fill = reply?.let { text ->
-            val inputs = action.remoteInputs.orEmpty()
-            Intent().also { fill ->
-                val results = Bundle()
-                inputs.forEach { results.putCharSequence(it.resultKey, text) }
-                RemoteInput.addResultsToIntent(inputs, fill, results)
-            }
+        val intent = action?.actionIntent
+        val input = action?.freeInput()
+        return when {
+            intent == null -> false
+            reply == null -> send(intent)
+            input == null -> false
+            else -> send(intent, replyIntent(input, reply))
         }
-        return send(intent, fill)
+    }
+
+    private fun replyIntent(input: RemoteInput, reply: String) = Intent().also { fill ->
+        val results = Bundle().apply { putCharSequence(input.resultKey, reply) }
+        RemoteInput.addResultsToIntent(arrayOf(input), fill, results)
     }
 
     private fun send(intent: PendingIntent, fill: Intent? = null): Boolean {
         val context = service ?: return false
         // Android 14 exige d'autoriser explicitement l'ouverture d'écran demandée par l'utilisateur.
-        val options = ActivityOptions.makeBasic()
-            .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+        // À partir d'Android 16, le droit n'est prêté que si le launcher est à l'écran.
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
+        } else {
+            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+        }
+        val options = ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode)
         return try {
             intent.send(context, 0, fill, null, null, null, options.toBundle())
             true

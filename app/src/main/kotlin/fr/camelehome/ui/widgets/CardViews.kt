@@ -3,7 +3,7 @@ package fr.camelehome.ui.widgets
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card as MaterialCard
@@ -31,7 +31,7 @@ fun CardView(card: Card, source: CardSource, onMedia: (MediaCommand) -> Unit, mo
             when (card) {
                 is Card.Media -> {
                     Title(card.title, card.artist)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         MediaButton(R.string.media_previous) { onMedia(MediaCommand.PREVIOUS) }
                         MediaButton(if (card.playing) R.string.media_pause else R.string.media_play) {
                             onMedia(MediaCommand.TOGGLE)
@@ -52,9 +52,9 @@ fun CardView(card: Card, source: CardSource, onMedia: (MediaCommand) -> Unit, mo
 
 @Composable
 private fun Title(title: String, subtitle: String) {
-    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
     if (subtitle.isNotEmpty()) {
-        Text(subtitle, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(subtitle, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

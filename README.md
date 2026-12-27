@@ -60,13 +60,13 @@ Télécharger l'APK de la [dernière version](https://github.com/Bergamof/camele
 Une seule fois, créer la clé de signature et **la sauvegarder** : sans elle, les versions suivantes ne s'installeront pas par-dessus les précédentes.
 
 ```bash
-keytool -genkeypair -v -keystore camelehome.jks -alias camelehome -keyalg RSA -keysize 4096 -validity 10000
+keytool -genkeypair -v -keystore ~/camelehome.jks -alias camelehome -keyalg RSA -keysize 4096 -validity 10000
 ```
 
 Puis l'enregistrer dans les secrets du dépôt (`gh` demandera les mots de passe) :
 
 ```bash
-base64 -w0 camelehome.jks | gh secret set KEYSTORE_BASE64 -R Bergamof/camelehome
+base64 -w0 ~/camelehome.jks | gh secret set KEYSTORE_BASE64 -R Bergamof/camelehome
 ```
 
 ```bash

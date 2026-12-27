@@ -1,30 +1,26 @@
 package fr.camelehome.ui.home
 
 import fr.camelehome.context.DeviceContext
-import fr.camelehome.context.UsageEvent
 import fr.camelehome.data.AppDatabase
 import fr.camelehome.data.SettingsStore
 import fr.camelehome.data.toDomain
 import fr.camelehome.data.toEntity
-import fr.camelehome.domain.AppKey
+import fr.camelehome.domain.AppInfo
 import fr.camelehome.domain.Card
-import fr.camelehome.domain.Launch
 import fr.camelehome.domain.Place
 import fr.camelehome.domain.PlaceClusterer
 import fr.camelehome.domain.PlaceKind
 import fr.camelehome.domain.Posture
-import fr.camelehome.domain.Situation
 import fr.camelehome.domain.Suggestion
 import fr.camelehome.domain.SuggestionEngine
-import fr.camelehome.notifications.BadgeKey
 import fr.camelehome.notifications.NotificationSource
 import fr.camelehome.ui.LibraryState
 import fr.camelehome.widgets.CardSource
 import fr.camelehome.widgets.MediaCommand
 import fr.camelehome.widgets.WidgetProvider
-import java.time.Instant
-import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +34,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 data class HomeState(
     val suggestions: List<Suggestion> = emptyList(),
@@ -70,11 +67,14 @@ class HomeModel(
     private val clock: () -> Long,
 ) {
     private val engine = SuggestionEngine()
+    private val history = LaunchRecorder(db, settings, device, { state.value }, clock)
     private val mutex = Mutex()
     private val mutable = MutableStateFlow(HomeState())
     val state: StateFlow<HomeState> = mutable.asStateFlow()
     private var capacity = DEFAULT_CAPACITY
     private var locatedAt = 0L
+    private var resuming: Job? = null
+    private var installed: Installed? = null
 
     init {
         scope.launch {
@@ -97,11 +97,25 @@ class HomeModel(
 
     /** Retour sur l'accueil : nouvelles ouvertures, nouvelle position, nouvelles suggestions. */
     fun resume() {
-        scope.launch {
-            importUsage()
+        // « Accueil » et le retour au premier plan arrivent ensemble : une seule reprise à la fois.
+        if (resuming?.isActive == true) return
+        resuming = scope.launch {
+            history.importUsage(library.first { it.loaded }.apps)
             refresh()
             if (locate()) refresh()
         }
+    }
+
+    /** L'accueil n'est plus visible : plus de localisation. */
+    fun pause() {
+        resuming?.cancel()
+    }
+
+    /** L'historique vient d'être effacé : le lieu courant n'existe plus. */
+    fun forgetPlace() {
+        locatedAt = 0
+        mutable.update { it.copy(placeId = null, placeKind = null, placeName = null) }
+        scope.launch { refresh() }
     }
 
     fun media(command: MediaCommand) {
@@ -113,34 +127,18 @@ class HomeModel(
         }
     }
 
-    /** La situation actuelle, telle qu'elle sera enregistrée avec un lancement. */
-    suspend fun situation(time: Long = clock()): Situation {
-        val local = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault())
-        val recent = clock() - time < RECENT_MS
-        return Situation(
-            time = time,
-            minuteOfDay = local.hour * MINUTES_PER_HOUR + local.minute,
-            dayOfWeek = local.dayOfWeek.value,
-            placeId = state.value.placeId.takeIf { recent },
-            headset = recent && device.headset(),
-            charging = recent && device.charging(),
-            posture = state.value.posture,
-            previousApp = db.launches().since(time - SEQUENCE_MS).lastOrNull { it.time < time }?.app,
-        )
-    }
-
-    /** Sans accès aux statistiques, le launcher enregistre lui-même ce qu'il ouvre. */
-    suspend fun record(app: String) {
-        if (device.usageSince(clock()) != null) return
-        db.launches().insert(Launch(app, situation()).toEntity())
-    }
+    /** Ce que le launcher ouvre est enregistré avec son contexte, profil professionnel compris. */
+    suspend fun record(app: String) = history.record(app)
 
     private suspend fun refresh() = mutex.withLock {
         val data = library.value
-        if (!data.loaded) return@withLock
-        val now = situation()
+        if (data.loaded) withContext(Dispatchers.Default) { compute(data) }
+    }
+
+    private suspend fun compute(data: LibraryState) {
+        val now = history.situation()
         val byPackage = data.apps.groupBy { it.key.packageName }
-        val defaults = defaultPackages().mapNotNull { byPackage[it]?.firstOrNull()?.key?.encode() } +
+        val defaults = installed(data).defaults.mapNotNull { byPackage[it]?.firstOrNull()?.key?.encode() } +
             data.apps.sortedBy { it.label.lowercase() }.map { it.key.encode() }
         val history = db.launches().since(now.time - HISTORY_MS).map { it.toDomain() }
         val cards = cardSource.cards(now.time)
@@ -151,40 +149,28 @@ class HomeModel(
             count = capacity,
             preferences = data.preferences,
             defaults = defaults,
-            notifying = notifying(data),
+            notifying = notifying(data, notifications.notifications.value),
             previous = state.value.suggestions.map { it.app },
         )
         val places = db.places().all().map { it.toDomain() }
         val place = places.firstOrNull { it.id == now.placeId }
+        val scores = engine.scores(history, now).mapValues { entry -> entry.value.score }
+        val widgetOffers = offers(data, suggestions, installed(data).providers)
         mutable.update {
             it.copy(
                 suggestions = suggestions,
-                widgetOffers = offers(data, suggestions),
+                widgetOffers = widgetOffers,
                 cards = cards,
-                scores = engine.scores(history, now).mapValues { entry -> entry.value.score },
+                scores = scores,
                 placeKind = place?.let { p -> PlaceClusterer.kinds(places)[p.id] },
                 placeName = place?.name,
             )
         }
     }
 
-    /** Applications qui attendent une réponse : ni notifications permanentes, ni silencieuses. */
-    private fun notifying(data: LibraryState): Set<String> {
-        val waiting = notifications.notifications.value.filterNot { it.ongoing || it.silent }
-            .mapTo(HashSet()) { BadgeKey(it.packageName, it.userSerial) }
-        return data.apps.filter { BadgeKey(it.key.packageName, it.key.userSerial) in waiting }
-            .mapTo(HashSet()) { it.key.encode() }
-    }
-
-    /** Un widget par application parmi les premières suggestions réellement utilisées. */
-    private fun offers(data: LibraryState, suggestions: List<Suggestion>): List<WidgetProvider> {
-        val used = suggestions.filter { it.score > 0 }.take(OFFERED_APPS).mapNotNull { AppKey.decode(it.app) }
-        if (used.isEmpty()) return emptyList()
-        val providers = widgetProviders().filterNot { it.component in data.settings.dismissedWidgets }
-        return used.mapNotNull { key ->
-            providers.firstOrNull { it.packageName == key.packageName && it.userSerial == key.userSerial }
-        }
-    }
+    /** Appels système coûteux, refaits seulement quand la liste des applications change. */
+    private fun installed(data: LibraryState): Installed = installed?.takeIf { it.apps === data.apps }
+        ?: Installed(data.apps, defaultPackages(), widgetProviders()).also { installed = it }
 
     /** Retourne true si le lieu courant a changé. */
     private suspend fun locate(): Boolean {
@@ -192,48 +178,26 @@ class HomeModel(
         val position = if (time - locatedAt < LOCATION_INTERVAL_MS) null else device.position()
         if (position == null) return false
         locatedAt = time
-        val now = situation(time)
+        db.places().prune(time - HISTORY_MS)
+        val now = history.situation(time)
         val places = db.places().all().map { it.toDomain() }
         val place = PlaceClusterer.nearest(places, position.latitude, position.longitude)
             ?: Place(0, position.latitude, position.longitude, samples = 0)
         val updated = PlaceClusterer.absorb(place, position.latitude, position.longitude, now)
-        val inserted = db.places().upsert(updated.toEntity())
+        val inserted = db.places().upsert(updated.toEntity().copy(lastSeen = time))
         val id = if (place.id == 0L) inserted else place.id
         val changed = id != state.value.placeId
         mutable.update { it.copy(placeId = id) }
         return changed
     }
 
-    private suspend fun importUsage() {
-        val stored = settings.settings.first().lastUsageSync
-        val time = clock()
-        db.launches().prune(time - HISTORY_MS)
-        val events = device.usageSince(maxOf(stored, time - IMPORT_MS)) ?: return
-        val apps = library.first { it.loaded }.apps.groupBy { it.key.packageName }
-        var previousPackage: String? = null
-        var previousApp = db.launches().since(time - HISTORY_MS).lastOrNull()?.app
-        events.sortedBy(UsageEvent::time).forEach { event ->
-            // Passer d'un écran à l'autre d'une même application n'est pas une nouvelle ouverture.
-            val changed = event.packageName != previousPackage
-            previousPackage = event.packageName
-            val app = apps[event.packageName]?.firstOrNull()?.key?.encode() ?: return@forEach
-            if (!changed || event.time <= stored) return@forEach
-            db.launches().insert(Launch(app, situation(event.time).copy(previousApp = previousApp)).toEntity())
-            previousApp = app
-        }
-        settings.setLastUsageSync(time)
-    }
+    private class Installed(val apps: List<AppInfo>, val defaults: List<String>, val providers: List<WidgetProvider>)
 
     private companion object {
         const val DEFAULT_CAPACITY = 8
-        const val OFFERED_APPS = 4
         const val MEDIA_DELAY_MS = 500L
-        const val MINUTES_PER_HOUR = 60
-        const val RECENT_MS = 30 * 60_000L
-        const val SEQUENCE_MS = 10 * 60_000L
         const val LOCATION_INTERVAL_MS = 10 * 60_000L
         const val DAY_MS = 86_400_000L
-        const val IMPORT_MS = 14 * DAY_MS
         const val HISTORY_MS = 90 * DAY_MS
     }
 }

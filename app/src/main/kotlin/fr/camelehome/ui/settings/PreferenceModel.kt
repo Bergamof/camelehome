@@ -20,6 +20,8 @@ class PreferenceModel(
     private val db: AppDatabase,
     private val settings: SettingsStore,
     private val scope: CoroutineScope,
+    private val clock: () -> Long,
+    private val onCleared: () -> Unit,
 ) {
     val places: StateFlow<Places> = db.places().observe()
         .map { all ->
@@ -49,6 +51,9 @@ class PreferenceModel(
         scope.launch {
             db.launches().clear()
             db.places().clear()
+            // Rien d'antérieur à l'effacement ne sera réimporté.
+            settings.setLastUsageSync(clock())
+            onCleared()
         }
     }
 }

@@ -42,6 +42,11 @@ data class HomeLayout(
                 cards = 4,
                 cardColumns = 1,
             )
+            // Téléphone en paysage ou écran partagé : peu de hauteur, quelle que soit la largeur.
+            heightDp < SHORT_HEIGHT && widthDp >= TWO_PANE_WIDTH ->
+                HomeLayout(Arrangement.SIDE_BY_SIDE, suggestions = 8, columns = 4, cards = 2, cardColumns = 1)
+            heightDp < SHORT_HEIGHT ->
+                HomeLayout(Arrangement.SINGLE, suggestions = 4, columns = 4, cards = 1, cardColumns = 1)
             widthDp >= TABLET_WIDTH && widthDp > heightDp ->
                 HomeLayout(Arrangement.SIDE_BY_SIDE, suggestions = 15, columns = 5, cards = 6, cardColumns = 2)
             widthDp >= TWO_PANE_WIDTH && heightDp > widthDp * TALL_RATIO ->
@@ -51,14 +56,6 @@ data class HomeLayout(
                 suggestions = 12,
                 columns = 4,
                 cards = 4,
-                cardColumns = 1,
-            )
-            // Téléphone en paysage ou écran partagé : peu de hauteur.
-            heightDp < SHORT_HEIGHT -> HomeLayout(
-                Arrangement.SINGLE,
-                suggestions = 4,
-                columns = 4,
-                cards = 1,
                 cardColumns = 1,
             )
             else -> HomeLayout(Arrangement.SINGLE, suggestions = 8, columns = 4, cards = 3, cardColumns = 1)

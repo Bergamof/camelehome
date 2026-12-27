@@ -36,11 +36,24 @@ class GroupRepository(private val db: AppDatabase) {
         db.groups().deleteEmpty()
     }
 
-    suspend fun rename(groupId: Long, name: String) {
-        if (name.isNotBlank()) db.groups().rename(groupId, name.trim())
+    /** Renomme, ou fusionne avec le groupe qui porte déjà ce nom. */
+    suspend fun rename(groupId: Long, name: String) = db.withTransaction {
+        val trimmed = name.trim()
+        val all = db.groups().groups()
+        val old = all.firstOrNull { it.id == groupId }?.name
+        if (trimmed.isEmpty() || old == null) return@withTransaction
+        val other = all.firstOrNull { it.id != groupId && it.name.equals(trimmed, ignoreCase = true) }
+        if (other == null) {
+            db.groups().rename(groupId, trimmed)
+        } else {
+            db.groups().moveMembers(groupId, other.id)
+            db.groups().delete(groupId)
+        }
+        db.preferences().replaceGroup(old, other?.name ?: trimmed)
     }
 
     suspend fun delete(groupId: Long) = db.withTransaction {
+        db.groups().groups().firstOrNull { it.id == groupId }?.let { db.preferences().replaceGroup(it.name, null) }
         db.groups().removeMembersOf(groupId)
         db.groups().delete(groupId)
     }

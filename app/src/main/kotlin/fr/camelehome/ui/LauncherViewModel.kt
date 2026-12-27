@@ -31,6 +31,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -79,23 +82,29 @@ class LauncherViewModel(
         groups.map { AppGroup(it.id, it.name) } to members.associate { it.app to it.groupId }
     }
 
-    private val usage = db.launches().observe().let { flow ->
-        combine(flow, MutableStateFlow(Unit)) { launches, _ ->
-            launches.groupBy { it.app }.mapValues { (_, all) -> UsageSummary(all.maxOf { it.time }, all.size) }
-        }
+    private val usage = db.launches().observeUsage().map { rows ->
+        rows.associate { it.app to UsageSummary(it.lastUsed, it.count) }
     }
 
+    // Une mise à jour peut changer une icône : le cache ne suit que la liste des applications.
+    private val installed = source.apps.onEach { icons.clear() }
+
+    // La date du dernier import n'intéresse pas l'affichage.
+    private val shownSettings = settingsStore.settings.map { it.copy(lastUsageSync = 0) }.distinctUntilChanged()
+
     val library: StateFlow<LibraryState> = combine(
-        source.apps,
+        installed,
         grouping,
         usage,
         db.preferences().observe(),
-        settingsStore.settings,
+        shownSettings,
     ) { apps, (groups, membership), usage, preferences, settings ->
-        // Une mise à jour peut changer une icône.
-        icons.clear()
-        LibraryState(true, apps, groups, membership, usage, preferences.toDomain(), settings)
+        // Un groupe sans application installée n'est pas proposé.
+        val used = apps.mapNotNullTo(HashSet()) { membership[it.key.encode()] }
+        LibraryState(true, apps, groups.filter { it.id in used }, membership, usage, preferences.toDomain(), settings)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, LibraryState())
+
+    fun cachedIcon(key: AppKey): ImageBitmap? = icons[key.encode()]
 
     suspend fun icon(key: AppKey): ImageBitmap? = icons[key.encode()] ?: withContext(Dispatchers.IO) {
         source.icon(key)?.toImage()?.also { icons[key.encode()] = it }
@@ -116,14 +125,19 @@ class LauncherViewModel(
         clock,
     )
     val widgets = WidgetModel(db.widgets(), widgetGateway, viewModelScope)
-    val preferences = PreferenceModel(db, settingsStore, viewModelScope)
+    val preferences = PreferenceModel(db, settingsStore, viewModelScope, clock, home::forgetPlace)
     val selection = SelectionActions(view, groupRepository, db, library, viewModelScope)
     val apps = AppActions(source, db, viewModelScope)
     val options = DrawerOptions(groupRepository, settingsStore, viewModelScope)
 
+    init {
+        // Android retire les widgets d'une application désinstallée : leur emplacement est libéré.
+        viewModelScope.launch { source.apps.collect { widgets.prune() } }
+    }
+
     fun show(screen: Screen) {
         view.update { ViewState(screen = screen, collapsed = it.collapsed) }
-        if (screen == Screen.HOME) home.resume()
+        if (screen == Screen.HOME) home.resume() else home.pause()
     }
 
     fun search(query: String) = view.update { it.copy(query = query) }

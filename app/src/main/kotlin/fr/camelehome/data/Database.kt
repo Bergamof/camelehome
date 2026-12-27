@@ -35,6 +35,7 @@ data class PlaceEntity(
     val nightSamples: Int,
     val officeSamples: Int,
     val name: String?,
+    val lastSeen: Long = 0,
 )
 
 @Entity(tableName = "groups")
@@ -65,6 +66,8 @@ data class WidgetEntity(
     val heightWide: Int,
 )
 
+data class UsageRow(val app: String, val lastUsed: Long, val count: Int)
+
 @Dao
 interface LaunchDao {
     @Insert
@@ -73,8 +76,11 @@ interface LaunchDao {
     @Query("SELECT * FROM launches WHERE time >= :since ORDER BY time")
     suspend fun since(since: Long): List<LaunchEntity>
 
-    @Query("SELECT * FROM launches ORDER BY time")
-    fun observe(): Flow<List<LaunchEntity>>
+    @Query("SELECT app FROM launches WHERE time >= :since AND time < :before ORDER BY time DESC LIMIT 1")
+    suspend fun lastBetween(since: Long, before: Long): String?
+
+    @Query("SELECT app, MAX(time) AS lastUsed, COUNT(*) AS count FROM launches GROUP BY app")
+    fun observeUsage(): Flow<List<UsageRow>>
 
     @Query("DELETE FROM launches WHERE time < :before")
     suspend fun prune(before: Long)
@@ -96,6 +102,10 @@ interface PlaceDao {
 
     @Query("SELECT * FROM places")
     fun observe(): Flow<List<PlaceEntity>>
+
+    /** Les lieux plus visités depuis longtemps sont oubliés, sauf ceux qui ont un nom. */
+    @Query("DELETE FROM places WHERE name IS NULL AND lastSeen < :before")
+    suspend fun prune(before: Long)
 
     @Query("UPDATE places SET name = :name WHERE id = :id")
     suspend fun rename(id: Long, name: String?)
@@ -124,6 +134,9 @@ interface GroupDao {
     @Query("UPDATE groups SET name = :name WHERE id = :id")
     suspend fun rename(id: Long, name: String)
 
+    @Query("UPDATE members SET groupId = :to WHERE groupId = :from")
+    suspend fun moveMembers(from: Long, to: Long)
+
     @Query("DELETE FROM members WHERE app IN (:apps)")
     suspend fun removeMembers(apps: List<String>)
 
@@ -144,6 +157,9 @@ interface PreferenceDao {
 
     @Query("SELECT * FROM preferences WHERE app = :app")
     suspend fun find(app: String): PreferenceEntity?
+
+    @Query("UPDATE preferences SET preferredGroup = :new WHERE preferredGroup = :old")
+    suspend fun replaceGroup(old: String, new: String?)
 
     @Upsert
     suspend fun upsert(preference: PreferenceEntity)

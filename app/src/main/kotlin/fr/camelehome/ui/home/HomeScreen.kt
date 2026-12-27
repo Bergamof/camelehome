@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -27,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -57,6 +59,7 @@ import kotlinx.coroutines.delay
 private const val SWIPE_THRESHOLD = 120f
 private const val EVENING = 18
 private const val NIGHT_END = 5
+private const val LARGE_FONT = 1.3f
 
 /** Une seule page : contexte, cartes, applications suggérées. */
 @Composable
@@ -88,51 +91,72 @@ fun HomeScreen(
         Glance(home.cards - media.toSet(), widgets, home, model, layout, wide)
         if (offer != null) WidgetOffer(offer, library, model, host)
     }
-    val content = modifier.fillMaxSize().then(swipeUp).padding(horizontal = 16.dp)
-    when (layout.arrangement) {
-        HomeLayout.Arrangement.SIDE_BY_SIDE -> Row(content) {
-            Pane(Modifier.weight(1f)) {
-                Header(home)
-                cards()
-            }
-            // Gouttière centrale : rien n'est posé sur le pli.
-            Spacer(Modifier.width(32.dp))
-            Pane(Modifier.weight(1f)) {
-                Spacer(Modifier.weight(1f))
-                Suggestions(library, home, model, layout)
-                AllAppsButton(model)
-            }
-        }
-        HomeLayout.Arrangement.TABLETOP -> Column(content) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Header(home, large = true)
-                cards()
-            }
-            Spacer(Modifier.padding(12.dp))
-            Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.Bottom,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                media.forEach { CardView(it, model.home.cardSource, model.home::media) }
-                Suggestions(library, home, model, layout)
-                AllAppsButton(model)
-            }
-        }
-        HomeLayout.Arrangement.SINGLE -> Column(content, horizontalAlignment = Alignment.CenterHorizontally) {
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                Header(home)
-                cards()
-            }
+    Arranged(
+        layout = layout,
+        modifier = modifier.fillMaxSize().then(swipeUp).padding(horizontal = 16.dp),
+        header = { large -> Header(home, large) },
+        cards = cards,
+        media = { media.forEach { CardView(it, model.home.cardSource, model.home::media) } },
+        apps = {
             Suggestions(library, home, model, layout)
             AllAppsButton(model)
+        },
+    )
+}
+
+/** Place les blocs de l'accueil selon l'écran. */
+@Composable
+private fun Arranged(
+    layout: HomeLayout,
+    modifier: Modifier,
+    header: @Composable (large: Boolean) -> Unit,
+    cards: @Composable () -> Unit,
+    media: @Composable () -> Unit,
+    apps: @Composable () -> Unit,
+) {
+    val top: @Composable ColumnScope.() -> Unit = {
+        header(layout.arrangement == HomeLayout.Arrangement.TABLETOP)
+        cards()
+    }
+    when (layout.arrangement) {
+        HomeLayout.Arrangement.SIDE_BY_SIDE -> Row(modifier) {
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), content = top)
+            // Gouttière centrale : rien n'est posé sur le pli.
+            Spacer(Modifier.width(32.dp))
+            BottomColumn(Modifier.weight(1f).fillMaxHeight()) { apps() }
+        }
+        HomeLayout.Arrangement.TABLETOP -> Column(modifier) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), content = top)
+            Spacer(Modifier.padding(12.dp))
+            BottomColumn(Modifier.weight(1f).fillMaxWidth()) {
+                media()
+                apps()
+            }
+        }
+        // En grands caractères, toute la page défile plutôt que d'écraser les cartes.
+        HomeLayout.Arrangement.SINGLE -> if (LocalDensity.current.fontScale >= LARGE_FONT) {
+            Column(modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                top()
+                apps()
+            }
+        } else {
+            Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), content = top)
+                apps()
+            }
         }
     }
 }
 
+/** Contenu calé en bas, sous le pouce, et défilable s'il dépasse. */
 @Composable
-private fun Pane(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, content = content)
+private fun BottomColumn(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.Bottom,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        content = content,
+    )
 }
 
 @Composable
@@ -235,7 +259,7 @@ private fun Suggestions(library: LibraryState, home: HomeState, model: LauncherV
 
 @Composable
 private fun AllAppsButton(model: LauncherViewModel) {
-    Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    FlowRow(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         ElevatedButton(onClick = { model.show(Screen.DRAWER) }) { Text(stringResource(R.string.all_apps)) }
         ElevatedButton(onClick = { model.show(Screen.SETTINGS) }) { Text(stringResource(R.string.settings)) }
     }

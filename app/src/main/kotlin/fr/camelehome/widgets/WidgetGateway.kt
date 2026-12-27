@@ -18,5 +18,7 @@ interface WidgetGateway {
     /** Vue du widget à la taille donnée, ou null s'il n'existe plus. */
     fun createView(context: Context, widgetId: Int, widthDp: Int, heightDp: Int): View?
 
+    fun exists(widgetId: Int): Boolean
+
     fun remove(widgetId: Int)
 }

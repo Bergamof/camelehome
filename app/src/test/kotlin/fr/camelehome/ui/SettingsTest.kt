@@ -79,7 +79,7 @@ class SettingsTest {
         }
         click("Effacer mes habitudes et mes lieux")
         assertEquals(1, count())
-        click("Confirmer l'effacement")
+        compose.onNodeWithText("Confirmer l'effacement").performClick()
         await { count() == 0 }
     }
 

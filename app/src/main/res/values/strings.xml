@@ -114,4 +114,17 @@
     <string name="widget_offer">Ajouter le widget de %1$s sur l\'accueil ?</string>
     <string name="about">À propos</string>
     <string name="licence">Caméléhome, logiciel libre sous licence GPL-3.0.</string>
+    <string name="check">Cocher</string>
+    <string name="reason_pinned">Épinglée à l\'accueil</string>
+    <string name="reason_time">Souvent ouverte vers cette heure-ci</string>
+    <string name="reason_place">Souvent ouverte ici</string>
+    <string name="reason_headset">Souvent ouverte avec le casque</string>
+    <string name="reason_charging">Souvent ouverte pendant la charge</string>
+    <string name="reason_posture">Souvent ouverte avec l\'écran ainsi</string>
+    <string name="reason_sequence">Souvent ouverte après la précédente</string>
+    <string name="reason_frequent">Souvent ouverte</string>
+    <string name="reason_default">Proposée le temps d\'apprendre tes habitudes</string>
+    <string name="no_result">Aucune application trouvée</string>
+    <string name="collapsed">Replié</string>
+    <string name="expanded">Déplié</string>
 </resources>

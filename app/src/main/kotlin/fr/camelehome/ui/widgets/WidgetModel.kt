@@ -7,6 +7,7 @@ import fr.camelehome.widgets.WidgetGateway
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -36,6 +37,11 @@ class WidgetModel(private val dao: WidgetDao, val gateway: WidgetGateway, privat
             heightWide = if (wide) next(widget.heightWide) else widget.heightWide,
         )
         scope.launch { dao.upsert(entity) }
+    }
+
+    /** Oublie les widgets qu'Android ne connaît plus. */
+    suspend fun prune() {
+        dao.observe().first().filterNot { gateway.exists(it.widgetId) }.forEach { dao.delete(it.widgetId) }
     }
 
     fun remove(widgetId: Int) {

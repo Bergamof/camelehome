@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -25,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -37,6 +39,7 @@ import fr.camelehome.domain.PlaceKind
 import fr.camelehome.ui.HostActions
 import fr.camelehome.ui.LauncherViewModel
 import fr.camelehome.ui.LibraryState
+import fr.camelehome.ui.common.ConfirmDialog
 import fr.camelehome.ui.common.NameDialog
 import fr.camelehome.widgets.WidgetProvider
 import kotlinx.coroutines.Dispatchers
@@ -45,11 +48,11 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SettingsScreen(library: LibraryState, model: LauncherViewModel, host: HostActions) {
     val places by model.preferences.places.collectAsStateWithLifecycle()
-    val providers by produceState(emptyList<WidgetProvider>()) {
+    val providers by produceState<List<WidgetProvider>?>(null) {
         value = withContext(Dispatchers.IO) { model.widgets.gateway.providers() }
     }
     var renamed by remember { mutableStateOf<Place?>(null) }
-    val excluded = library.preferences.hidden + library.preferences.neverSuggest
+    val excluded = library.preferences.run { hidden + neverSuggest + blockedPlaces.keys }
     val excludedApps = library.apps.filter { it.key.encode() in excluded }
     val appNames = library.apps.associate { it.key.packageName to it.label }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -69,9 +72,9 @@ fun SettingsScreen(library: LibraryState, model: LauncherViewModel, host: HostAc
         }
         section(R.string.history) { ClearHistory(model.preferences::clearHistory) }
         section(R.string.add_widget) {
-            if (providers.isEmpty()) Text(stringResource(R.string.no_widgets))
+            if (providers?.isEmpty() == true) Text(stringResource(R.string.no_widgets))
         }
-        items(providers.sortedBy { appNames[it.packageName] ?: it.packageName }) { provider ->
+        items(providers.orEmpty().sortedBy { appNames[it.packageName] ?: it.packageName }) { provider ->
             val app = appNames[provider.packageName] ?: provider.packageName
             SettingRow("$app · ${provider.label}", R.string.add) { host.addWidget(provider) }
         }
@@ -120,6 +123,13 @@ private fun placeLabel(place: Place, kind: PlaceKind?): String = place.name ?: w
 
 @Composable
 private fun BadgeChoice(current: BadgeMode, onChoose: (BadgeMode) -> Unit) {
+    Column(Modifier.selectableGroup()) {
+        BadgeChoices(current, onChoose)
+    }
+}
+
+@Composable
+private fun BadgeChoices(current: BadgeMode, onChoose: (BadgeMode) -> Unit) {
     BadgeMode.entries.forEach { mode ->
         val label = when (mode) {
             BadgeMode.COUNT -> R.string.badge_count
@@ -127,7 +137,9 @@ private fun BadgeChoice(current: BadgeMode, onChoose: (BadgeMode) -> Unit) {
             BadgeMode.NONE -> R.string.badge_none
         }
         Row(
-            Modifier.fillMaxWidth().selectable(mode == current) { onChoose(mode) }.heightIn(min = 48.dp),
+            Modifier.fillMaxWidth().selectable(mode == current, role = Role.RadioButton) {
+                onChoose(mode)
+            }.heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(selected = mode == current, onClick = null)
@@ -140,10 +152,16 @@ private fun BadgeChoice(current: BadgeMode, onChoose: (BadgeMode) -> Unit) {
 private fun ClearHistory(onClear: () -> Unit) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     Text(stringResource(R.string.history_explained))
-    TextButton(
-        onClick = {
-            if (confirming) onClear()
-            confirming = !confirming
-        },
-    ) { Text(stringResource(if (confirming) R.string.confirm_clear else R.string.clear_history)) }
+    TextButton(onClick = { confirming = true }) { Text(stringResource(R.string.clear_history)) }
+    if (confirming) {
+        ConfirmDialog(
+            title = stringResource(R.string.clear_history),
+            confirm = stringResource(R.string.confirm_clear),
+            onConfirm = {
+                confirming = false
+                onClear()
+            },
+            onDismiss = { confirming = false },
+        )
+    }
 }
