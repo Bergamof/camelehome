@@ -17,6 +17,8 @@ import fr.camelehome.data.Shortcut
 import fr.camelehome.domain.AppInfo
 import fr.camelehome.domain.AppKey
 import fr.camelehome.domain.DeclaredCategory
+import fr.camelehome.notifications.AppNotification
+import fr.camelehome.notifications.NotificationSource
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +54,23 @@ class FakeDeviceContext : DeviceContext {
     override fun usageSince(since: Long) = usage?.filter { it.time >= since }
 }
 
+class FakeNotifications : NotificationSource {
+    override val notifications = MutableStateFlow(emptyList<AppNotification>())
+    val replies = mutableListOf<String?>()
+    var replyFails = false
+
+    override fun open(id: String) = true
+    override fun dismiss(id: String) {
+        notifications.value = notifications.value.filterNot { it.id == id }
+    }
+
+    override fun act(id: String, actionIndex: Int, reply: String?): Boolean {
+        if (replyFails) return false
+        replies += reply
+        return true
+    }
+}
+
 /** Base en mémoire et réglages jetables. */
 /** Un mardi à 8 h 00, heure universelle. */
 const val NOW = 1_735_632_000_000L
@@ -66,7 +85,8 @@ class TestEnvironment {
     )
     val source = FakeAppSource()
     val device = FakeDeviceContext()
+    val notifications = FakeNotifications()
     var now = NOW
 
-    fun model() = LauncherViewModel(source, database, settings, device) { now }
+    fun model() = LauncherViewModel(source, database, settings, device, notifications) { now }
 }

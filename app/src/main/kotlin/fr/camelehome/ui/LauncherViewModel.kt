@@ -18,6 +18,7 @@ import fr.camelehome.domain.AppInfo
 import fr.camelehome.domain.AppKey
 import fr.camelehome.domain.Preferences
 import fr.camelehome.domain.UsageSummary
+import fr.camelehome.notifications.NotificationSource
 import fr.camelehome.ui.home.HomeModel
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +60,7 @@ class LauncherViewModel(
     private val db: AppDatabase,
     private val settingsStore: SettingsStore,
     device: DeviceContext,
+    val notifications: NotificationSource,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     private val groupRepository = GroupRepository(db)
@@ -99,6 +101,7 @@ class LauncherViewModel(
         db,
         settingsStore,
         device,
+        notifications,
         library,
         source::defaultPackages,
         viewModelScope,

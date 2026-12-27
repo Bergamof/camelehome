@@ -14,6 +14,8 @@ import fr.camelehome.domain.Posture
 import fr.camelehome.domain.Situation
 import fr.camelehome.domain.Suggestion
 import fr.camelehome.domain.SuggestionEngine
+import fr.camelehome.notifications.BadgeKey
+import fr.camelehome.notifications.NotificationSource
 import fr.camelehome.ui.LibraryState
 import java.time.Instant
 import java.time.ZoneId
@@ -48,6 +50,7 @@ class HomeModel(
     private val db: AppDatabase,
     private val settings: SettingsStore,
     private val device: DeviceContext,
+    private val notifications: NotificationSource,
     private val library: StateFlow<LibraryState>,
     private val defaultPackages: () -> List<String>,
     private val scope: CoroutineScope,
@@ -124,6 +127,7 @@ class HomeModel(
             count = capacity,
             preferences = data.preferences,
             defaults = defaults,
+            notifying = notifying(data),
             previous = state.value.suggestions.map { it.app },
         )
         val places = db.places().all().map { it.toDomain() }
@@ -135,6 +139,14 @@ class HomeModel(
                 placeName = place?.name,
             )
         }
+    }
+
+    /** Applications qui attendent une réponse : ni notifications permanentes, ni silencieuses. */
+    private fun notifying(data: LibraryState): Set<String> {
+        val waiting = notifications.notifications.value.filterNot { it.ongoing || it.silent }
+            .mapTo(HashSet()) { BadgeKey(it.packageName, it.userSerial) }
+        return data.apps.filter { BadgeKey(it.key.packageName, it.key.userSerial) in waiting }
+            .mapTo(HashSet()) { it.key.encode() }
     }
 
     /** Retourne true si le lieu courant a changé. */

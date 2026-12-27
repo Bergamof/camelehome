@@ -14,10 +14,13 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.camelehome.R
 import fr.camelehome.domain.AppInfo
 import fr.camelehome.ui.LauncherViewModel
@@ -50,6 +53,9 @@ fun AppMenu(app: AppInfo, library: LibraryState, model: LauncherViewModel, fromH
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
+            val notifications by model.notifications.notifications.collectAsStateWithLifecycle()
+            notifications.filter { it.packageName == app.key.packageName && it.userSerial == app.key.userSerial }
+                .forEach { key(it.id) { NotificationEntry(it, model.notifications, close) } }
             shortcuts.forEach { shortcut ->
                 MenuEntry(shortcut.label) {
                     close()

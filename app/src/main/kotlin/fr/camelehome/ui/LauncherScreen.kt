@@ -6,13 +6,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.camelehome.domain.HomeLayout
+import fr.camelehome.notifications.badgeCounts
 import fr.camelehome.ui.appmenu.AppMenu
+import fr.camelehome.ui.common.Badges
+import fr.camelehome.ui.common.LocalBadges
 import fr.camelehome.ui.drawer.DrawerScreen
 import fr.camelehome.ui.home.HomeScreen
 
@@ -31,22 +36,28 @@ fun LauncherScreen(model: LauncherViewModel) {
             else -> model.show(Screen.HOME)
         }
     }
-    Surface(Modifier.fillMaxSize()) {
-        BoxWithConstraints(Modifier.safeDrawingPadding().fillMaxSize()) {
-            val layout = HomeLayout.of(maxWidth.value.toInt(), maxHeight.value.toInt(), home.posture)
-            LaunchedEffect(layout.suggestions) { model.home.setCapacity(layout.suggestions) }
-            when (view.screen) {
-                Screen.DRAWER -> DrawerScreen(library, view, model, layout.drawerHasGroupPane)
-                else -> HomeScreen(library, home, model, layout, cards = {})
-            }
-            library.apps.firstOrNull { it.key == view.menuApp }?.let {
-                AppMenu(
-                    it,
-                    library,
-                    model,
-                    view.screen == Screen.HOME,
-                    home.placeId,
-                )
+    val notifications by model.notifications.notifications.collectAsStateWithLifecycle()
+    val badges = remember(notifications, library.settings.badges) {
+        Badges(badgeCounts(notifications), library.settings.badges)
+    }
+    CompositionLocalProvider(LocalBadges provides badges) {
+        Surface(Modifier.fillMaxSize()) {
+            BoxWithConstraints(Modifier.safeDrawingPadding().fillMaxSize()) {
+                val layout = HomeLayout.of(maxWidth.value.toInt(), maxHeight.value.toInt(), home.posture)
+                LaunchedEffect(layout.suggestions) { model.home.setCapacity(layout.suggestions) }
+                when (view.screen) {
+                    Screen.DRAWER -> DrawerScreen(library, view, model, layout.drawerHasGroupPane)
+                    else -> HomeScreen(library, home, model, layout, cards = {})
+                }
+                library.apps.firstOrNull { it.key == view.menuApp }?.let {
+                    AppMenu(
+                        it,
+                        library,
+                        model,
+                        view.screen == Screen.HOME,
+                        home.placeId,
+                    )
+                }
             }
         }
     }

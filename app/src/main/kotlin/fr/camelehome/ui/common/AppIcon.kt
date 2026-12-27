@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.camelehome.R
 import fr.camelehome.domain.AppInfo
+import fr.camelehome.notifications.BadgeKey
 import fr.camelehome.ui.LauncherViewModel
 
 /** Icône et nom d'une application : appui pour ouvrir, appui long pour le menu. */
@@ -64,6 +65,8 @@ fun AppTile(
     ) {
         Box(Modifier.size(52.dp)) {
             icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(52.dp)) }
+            val count = LocalBadges.current.counts[BadgeKey(app.key.packageName, app.key.userSerial)] ?: 0
+            NotificationBadge(count, Modifier.align(Alignment.TopEnd))
         }
         Text(
             app.label,

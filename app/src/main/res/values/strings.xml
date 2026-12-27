@@ -54,4 +54,13 @@
     <string name="place_work">Travail</string>
     <string name="not_here">Ne plus proposer ici</string>
     <string name="never_suggest">Ne jamais proposer</string>
+    <string name="open_notification">Ouvrir</string>
+    <string name="dismiss">Supprimer</string>
+    <string name="send">Envoyer</string>
+    <string name="reply_failed">Envoi impossible. Ouvrez l\'application pour répondre.</string>
+    <plurals name="notification_count">
+        <item quantity="one">%1$d notification</item>
+        <item quantity="many">%1$d notifications</item>
+        <item quantity="other">%1$d notifications</item>
+    </plurals>
 </resources>

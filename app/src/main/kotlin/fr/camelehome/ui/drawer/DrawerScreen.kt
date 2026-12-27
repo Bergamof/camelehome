@@ -43,14 +43,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fr.camelehome.R
 import fr.camelehome.domain.AppGroup
+import fr.camelehome.domain.AppInfo
 import fr.camelehome.domain.DrawerSection
 import fr.camelehome.domain.SortMode
 import fr.camelehome.domain.drawerSections
+import fr.camelehome.notifications.BadgeKey
 import fr.camelehome.ui.LauncherViewModel
 import fr.camelehome.ui.LibraryState
 import fr.camelehome.ui.ViewState
 import fr.camelehome.ui.common.AppTile
+import fr.camelehome.ui.common.LocalBadges
 import fr.camelehome.ui.common.NameDialog
+import fr.camelehome.ui.common.NotificationBadge
 import fr.camelehome.ui.common.groupName
 
 @Composable
@@ -234,7 +238,7 @@ private fun AppGrid(sections: List<DrawerSection>, view: ViewState, model: Launc
             val collapsed = group != null && group.id in view.collapsed
             if (grouped) {
                 item(key = "header-${group?.id}", span = { GridItemSpan(maxLineSpan) }) {
-                    SectionHeader(group, section.apps.size, collapsed, model)
+                    SectionHeader(group, section.apps, collapsed, model)
                 }
             }
             if (!collapsed) {
@@ -256,7 +260,7 @@ private fun AppGrid(sections: List<DrawerSection>, view: ViewState, model: Launc
 }
 
 @Composable
-private fun SectionHeader(group: AppGroup?, count: Int, collapsed: Boolean, model: LauncherViewModel) {
+private fun SectionHeader(group: AppGroup?, apps: List<AppInfo>, collapsed: Boolean, model: LauncherViewModel) {
     var menu by remember { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
     Row(
@@ -269,10 +273,15 @@ private fun SectionHeader(group: AppGroup?, count: Int, collapsed: Boolean, mode
     ) {
         val name = group?.name ?: stringResource(R.string.ungrouped)
         Text(
-            if (collapsed) "$name ($count)" else name,
+            if (collapsed) "$name (${apps.size})" else name,
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
+        if (collapsed) {
+            // Un groupe replié garde visible le total de ses notifications.
+            val counts = LocalBadges.current.counts
+            NotificationBadge(apps.sumOf { counts[BadgeKey(it.key.packageName, it.key.userSerial)] ?: 0 })
+        }
         if (group != null) {
             TextButton(onClick = { menu = true }) {
                 Text(stringResource(R.string.edit))

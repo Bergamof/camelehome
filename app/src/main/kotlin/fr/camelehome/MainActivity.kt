@@ -24,7 +24,15 @@ class MainActivity : ComponentActivity() {
     private val model: LauncherViewModel by viewModels {
         val container = (application as CamelehomeApp).container
         viewModelFactory {
-            initializer { LauncherViewModel(container.apps, container.database, container.settings, container.device) }
+            initializer {
+                LauncherViewModel(
+                    container.apps,
+                    container.database,
+                    container.settings,
+                    container.device,
+                    container.notifications,
+                )
+            }
         }
     }
 
