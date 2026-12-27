@@ -5,6 +5,7 @@ import fr.camelehome.context.UsageEvent
 import fr.camelehome.data.GroupRepository
 import fr.camelehome.data.LaunchEntity
 import fr.camelehome.data.PlaceEntity
+import fr.camelehome.data.WidgetEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -100,6 +101,17 @@ class HomeModelTest {
         assertEquals("Jeux", database.preferences().find("a")?.preferredGroup)
         groups.delete(database.groups().groups().single().id)
         assertNull(database.preferences().find("a")?.preferredGroup)
+    }
+
+    @Test
+    fun `un widget n'est oublié que si son application a disparu`() = runBlocking {
+        val widgets = database.widgets()
+        widgets.upsert(WidgetEntity(1, environment.source.apps.value.last().key.packageName, 160, 160))
+        widgets.upsert(WidgetEntity(2, "desinstallee", 160, 160))
+        environment.widgets.unknown += listOf(1, 2)
+        environment.model()
+        await { runBlocking { widgets.observe().first().size } == 1 }
+        assertEquals(1, widgets.observe().first().single().widgetId)
     }
 
     private companion object {

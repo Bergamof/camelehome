@@ -92,7 +92,9 @@ class FakeCards : CardSource {
 }
 
 class FakeWidgets : WidgetGateway {
-    override fun exists(widgetId: Int) = true
+    val unknown = mutableSetOf<Int>()
+
+    override fun exists(widgetId: Int) = widgetId !in unknown
 
     val removed = mutableListOf<Int>()
 

@@ -39,9 +39,14 @@ class WidgetModel(private val dao: WidgetDao, val gateway: WidgetGateway, privat
         scope.launch { dao.upsert(entity) }
     }
 
-    /** Oublie les widgets qu'Android ne connaît plus. */
-    suspend fun prune() {
-        dao.observe().first().filterNot { gateway.exists(it.widgetId) }.forEach { dao.delete(it.widgetId) }
+    /**
+     * Oublie les widgets des applications désinstallées. Android peut aussi ignorer un widget un moment (profil
+     * professionnel en pause) : tant que son application est là, il est gardé.
+     */
+    suspend fun prune(installed: Set<String>) {
+        dao.observe().first()
+            .filter { it.packageName !in installed && !gateway.exists(it.widgetId) }
+            .forEach { dao.delete(it.widgetId) }
     }
 
     fun remove(widgetId: Int) {

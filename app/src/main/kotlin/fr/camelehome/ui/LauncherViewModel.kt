@@ -132,7 +132,9 @@ class LauncherViewModel(
 
     init {
         // Android retire les widgets d'une application désinstallée : leur emplacement est libéré.
-        viewModelScope.launch { source.apps.collect { widgets.prune() } }
+        viewModelScope.launch {
+            source.apps.collect { apps -> widgets.prune(apps.mapTo(HashSet()) { it.key.packageName }) }
+        }
     }
 
     fun show(screen: Screen) {
