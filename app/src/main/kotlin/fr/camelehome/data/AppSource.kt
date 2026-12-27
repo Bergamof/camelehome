@@ -11,6 +11,9 @@ data class Shortcut(val id: String, val label: String, val packageName: String, 
 interface AppSource {
     val apps: Flow<List<AppInfo>>
 
+    /** Paquets des applications par défaut du téléphone (appels, messages…), à proposer sans historique. */
+    fun defaultPackages(): List<String>
+
     fun icon(key: AppKey): Drawable?
 
     /** Retourne false si l'application n'a pas pu être ouverte. */

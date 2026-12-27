@@ -2,6 +2,8 @@ package fr.camelehome
 
 import android.app.Application
 import android.content.Context
+import fr.camelehome.context.AndroidDeviceContext
+import fr.camelehome.context.DeviceContext
 import fr.camelehome.data.AppDatabase
 import fr.camelehome.data.AppSource
 import fr.camelehome.data.SettingsStore
@@ -12,6 +14,7 @@ import fr.camelehome.data.settingsDataStore
 class AppContainer(context: Context) {
     val database by lazy { AppDatabase.create(context) }
     val apps: AppSource by lazy { SystemAppSource(context) }
+    val device: DeviceContext by lazy { AndroidDeviceContext(context) }
     val settings by lazy { SettingsStore(context.settingsDataStore) }
 }
 

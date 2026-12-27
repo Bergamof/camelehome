@@ -7,6 +7,9 @@ import android.graphics.drawable.Drawable
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import fr.camelehome.context.DeviceContext
+import fr.camelehome.context.Position
+import fr.camelehome.context.UsageEvent
 import fr.camelehome.data.AppDatabase
 import fr.camelehome.data.AppSource
 import fr.camelehome.data.SettingsStore
@@ -29,6 +32,7 @@ class FakeAppSource(initial: List<AppInfo> = listOf(FACEBOOK, BIRDS, MAIL)) : Ap
     override val apps = MutableStateFlow(initial)
     val launched = mutableListOf<AppKey>()
 
+    override fun defaultPackages() = listOf(MAIL.key.packageName)
     override fun icon(key: AppKey): Drawable = ColorDrawable(Color.GREEN)
     override fun launch(key: AppKey) = launched.add(key)
     override fun openDetails(key: AppKey) = Unit
@@ -37,7 +41,21 @@ class FakeAppSource(initial: List<AppInfo> = listOf(FACEBOOK, BIRDS, MAIL)) : Ap
     override fun startShortcut(shortcut: Shortcut) = Unit
 }
 
+class FakeDeviceContext : DeviceContext {
+    var headset = false
+    var position: Position? = null
+    var usage: List<UsageEvent>? = null
+
+    override fun headset() = headset
+    override fun charging() = false
+    override suspend fun position() = position
+    override fun usageSince(since: Long) = usage?.filter { it.time >= since }
+}
+
 /** Base en mémoire et réglages jetables. */
+/** Un mardi à 8 h 00, heure universelle. */
+const val NOW = 1_735_632_000_000L
+
 class TestEnvironment {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     val database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
@@ -47,6 +65,8 @@ class TestEnvironment {
         },
     )
     val source = FakeAppSource()
+    val device = FakeDeviceContext()
+    var now = NOW
 
-    fun model() = LauncherViewModel(source, database, settings)
+    fun model() = LauncherViewModel(source, database, settings, device) { now }
 }

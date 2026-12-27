@@ -39,7 +39,7 @@ fun MenuEntry(label: String, onClick: () -> Unit) {
 /** Menu d'une application, commun à l'accueil et à la liste complète. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppMenu(app: AppInfo, library: LibraryState, model: LauncherViewModel) {
+fun AppMenu(app: AppInfo, library: LibraryState, model: LauncherViewModel, fromHome: Boolean, placeId: Long?) {
     val close = { model.openMenu(null) }
     val id = app.key.encode()
     val shortcuts = remember(app.key) { model.apps.shortcuts(app.key) }
@@ -57,7 +57,11 @@ fun AppMenu(app: AppInfo, library: LibraryState, model: LauncherViewModel) {
                 }
             }
             if (shortcuts.isNotEmpty()) HorizontalDivider()
-            MenuEntry(stringResource(R.string.select)) { model.selection.toggle(app.key) }
+            if (fromHome) {
+                SuggestionEntries(app, model, placeId, close)
+            } else {
+                MenuEntry(stringResource(R.string.select)) { model.selection.toggle(app.key) }
+            }
             val pinned = id in library.preferences.pinned
             MenuEntry(stringResource(if (pinned) R.string.unpin else R.string.pin)) {
                 close()
@@ -79,5 +83,20 @@ fun AppMenu(app: AppInfo, library: LibraryState, model: LauncherViewModel) {
                 }
             }
         }
+    }
+}
+
+/** Entrées propres aux suggestions de l'accueil. */
+@Composable
+private fun SuggestionEntries(app: AppInfo, model: LauncherViewModel, placeId: Long?, close: () -> Unit) {
+    if (placeId != null) {
+        MenuEntry(stringResource(R.string.not_here)) {
+            close()
+            model.apps.blockAt(app.key, placeId)
+        }
+    }
+    MenuEntry(stringResource(R.string.never_suggest)) {
+        close()
+        model.apps.neverSuggest(app.key)
     }
 }

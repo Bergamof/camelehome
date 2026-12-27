@@ -4,25 +4,27 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import fr.camelehome.R
 import fr.camelehome.domain.HomeLayout
-import fr.camelehome.domain.Posture
 import fr.camelehome.ui.appmenu.AppMenu
 import fr.camelehome.ui.drawer.DrawerScreen
+import fr.camelehome.ui.home.HomeScreen
 
 @Composable
-fun LauncherScreen(model: LauncherViewModel, posture: Posture = Posture.FOLDED) {
+fun LauncherScreen(model: LauncherViewModel) {
     val library by model.library.collectAsStateWithLifecycle()
     val view by model.viewState.collectAsStateWithLifecycle()
+    val home by model.home.state.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(model) {
+        model.home.resume()
+        onPauseOrDispose {}
+    }
     BackHandler(enabled = view.screen != Screen.HOME) {
         when {
             view.selection.isNotEmpty() -> model.selection.clear()
@@ -31,15 +33,21 @@ fun LauncherScreen(model: LauncherViewModel, posture: Posture = Posture.FOLDED) 
     }
     Surface(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.safeDrawingPadding().fillMaxSize()) {
-            val layout = HomeLayout.of(maxWidth.value.toInt(), maxHeight.value.toInt(), posture)
+            val layout = HomeLayout.of(maxWidth.value.toInt(), maxHeight.value.toInt(), home.posture)
+            LaunchedEffect(layout.suggestions) { model.home.setCapacity(layout.suggestions) }
             when (view.screen) {
                 Screen.DRAWER -> DrawerScreen(library, view, model, layout.drawerHasGroupPane)
-                else -> Button(
-                    onClick = { model.show(Screen.DRAWER) },
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                ) { Text(stringResource(R.string.all_apps)) }
+                else -> HomeScreen(library, home, model, layout, cards = {})
             }
-            library.apps.firstOrNull { it.key == view.menuApp }?.let { AppMenu(it, library, model) }
+            library.apps.firstOrNull { it.key == view.menuApp }?.let {
+                AppMenu(
+                    it,
+                    library,
+                    model,
+                    view.screen == Screen.HOME,
+                    home.placeId,
+                )
+            }
         }
     }
 }

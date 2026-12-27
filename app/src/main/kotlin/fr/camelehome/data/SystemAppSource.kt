@@ -11,6 +11,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
 import android.os.UserManager
+import android.provider.MediaStore
+import android.provider.Settings
 import android.util.Log
 import androidx.core.net.toUri
 import fr.camelehome.domain.AppInfo
@@ -72,6 +74,18 @@ class SystemAppSource(private val context: Context) : AppSource {
         ApplicationInfo.CATEGORY_ACCESSIBILITY -> DeclaredCategory.ACCESSIBILITY
         else -> DeclaredCategory.UNDEFINED
     }
+
+    override fun defaultPackages(): List<String> = listOf(
+        Intent(Intent.ACTION_DIAL),
+        Intent(Intent.ACTION_SENDTO, "smsto:".toUri()),
+        Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
+        Intent(Intent.ACTION_VIEW, "https://".toUri()),
+        Intent(Intent.ACTION_VIEW, "geo:0,0".toUri()),
+        Intent(Intent.ACTION_SENDTO, "mailto:".toUri()),
+        Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR),
+        Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY),
+        Intent(Settings.ACTION_SETTINGS),
+    ).mapNotNull { context.packageManager.resolveActivity(it, 0)?.activityInfo?.packageName }.distinct()
 
     private fun user(serial: Long): UserHandle? = users.getUserForSerialNumber(serial)
 

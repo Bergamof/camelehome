@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import fr.camelehome.domain.SortMode
@@ -18,7 +19,7 @@ data class Settings(
     val grouped: Boolean = true,
     val badges: BadgeMode = BadgeMode.COUNT,
     val onboardingDone: Boolean = false,
-    val usageImported: Boolean = false,
+    val lastUsageSync: Long = 0,
 )
 
 val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -28,7 +29,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     private val grouped = booleanPreferencesKey("grouped")
     private val badges = stringPreferencesKey("badges")
     private val onboardingDone = booleanPreferencesKey("onboardingDone")
-    private val usageImported = booleanPreferencesKey("usageImported")
+    private val lastUsageSync = longPreferencesKey("lastUsageSync")
 
     val settings: Flow<Settings> = store.data.map { data ->
         Settings(
@@ -36,7 +37,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             grouped = data[grouped] ?: true,
             badges = BadgeMode.entries.firstOrNull { it.name == data[badges] } ?: BadgeMode.COUNT,
             onboardingDone = data[onboardingDone] ?: false,
-            usageImported = data[usageImported] ?: false,
+            lastUsageSync = data[lastUsageSync] ?: 0,
         )
     }
 
@@ -44,7 +45,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     suspend fun setGrouped(value: Boolean) = update { it[grouped] = value }
     suspend fun setBadges(value: BadgeMode) = update { it[badges] = value.name }
     suspend fun setOnboardingDone() = update { it[onboardingDone] = true }
-    suspend fun setUsageImported() = update { it[usageImported] = true }
+    suspend fun setLastUsageSync(value: Long) = update { it[lastUsageSync] = value }
 
     private suspend fun update(change: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         store.edit(change)

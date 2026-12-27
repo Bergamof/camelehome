@@ -6,22 +6,19 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import fr.camelehome.context.DeviceContext
 import fr.camelehome.data.AppDatabase
 import fr.camelehome.data.AppSource
 import fr.camelehome.data.GroupRepository
 import fr.camelehome.data.Settings
 import fr.camelehome.data.SettingsStore
 import fr.camelehome.data.toDomain
-import fr.camelehome.data.toEntity
 import fr.camelehome.domain.AppGroup
 import fr.camelehome.domain.AppInfo
 import fr.camelehome.domain.AppKey
-import fr.camelehome.domain.Launch
 import fr.camelehome.domain.Preferences
-import fr.camelehome.domain.Situation
 import fr.camelehome.domain.UsageSummary
-import java.time.Instant
-import java.time.ZoneId
+import fr.camelehome.ui.home.HomeModel
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +58,7 @@ class LauncherViewModel(
     private val source: AppSource,
     private val db: AppDatabase,
     private val settingsStore: SettingsStore,
+    device: DeviceContext,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     private val groupRepository = GroupRepository(db)
@@ -97,11 +95,23 @@ class LauncherViewModel(
 
     private fun Drawable.toImage() = toBitmap(ICON_PIXELS, ICON_PIXELS).asImageBitmap()
 
+    val home = HomeModel(
+        db,
+        settingsStore,
+        device,
+        library,
+        source::defaultPackages,
+        viewModelScope,
+        clock,
+    )
     val selection = SelectionActions(view, groupRepository, db, library, viewModelScope)
     val apps = AppActions(source, db, viewModelScope)
     val options = DrawerOptions(groupRepository, settingsStore, viewModelScope)
 
-    fun show(screen: Screen) = view.update { ViewState(screen = screen, collapsed = it.collapsed) }
+    fun show(screen: Screen) {
+        view.update { ViewState(screen = screen, collapsed = it.collapsed) }
+        if (screen == Screen.HOME) home.resume()
+    }
 
     fun search(query: String) = view.update { it.copy(query = query) }
 
@@ -114,20 +124,12 @@ class LauncherViewModel(
     fun openMenu(key: AppKey?) = view.update { it.copy(menuApp = key) }
 
     fun launchApp(key: AppKey) {
-        val situation = situation()
         if (!source.launch(key)) return
         view.update { ViewState(collapsed = it.collapsed) }
-        viewModelScope.launch { db.launches().insert(Launch(key.encode(), situation).toEntity()) }
-    }
-
-    private fun situation(): Situation {
-        val now = clock()
-        val local = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
-        return Situation(now, local.hour * MINUTES_PER_HOUR + local.minute, local.dayOfWeek.value)
+        viewModelScope.launch { home.record(key.encode()) }
     }
 
     private companion object {
         const val ICON_PIXELS = 144
-        const val MINUTES_PER_HOUR = 60
     }
 }

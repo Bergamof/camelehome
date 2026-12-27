@@ -62,6 +62,13 @@ class AppActions(private val source: AppSource, private val db: AppDatabase, pri
 
     fun setHidden(key: AppKey, hidden: Boolean) = preference(key) { it.copy(hidden = hidden) }
 
+    fun neverSuggest(key: AppKey) = preference(key) { it.copy(neverSuggest = true, pinned = false) }
+
+    fun blockAt(key: AppKey, placeId: Long) = preference(key) {
+        val places = it.blockedPlaces.split(',').filter(String::isNotEmpty) + placeId.toString()
+        it.copy(blockedPlaces = places.distinct().joinToString(","))
+    }
+
     fun openDetails(key: AppKey) = source.openDetails(key)
 
     fun uninstall(key: AppKey) = source.uninstall(key)

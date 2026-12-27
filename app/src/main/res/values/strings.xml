@@ -48,4 +48,10 @@
     <string name="group_health">Santé et sport</string>
     <string name="group_tools">Outils</string>
     <string name="group_other">Autres</string>
+    <string name="good_morning">Bonjour</string>
+    <string name="good_evening">Bonsoir</string>
+    <string name="place_home">Maison</string>
+    <string name="place_work">Travail</string>
+    <string name="not_here">Ne plus proposer ici</string>
+    <string name="never_suggest">Ne jamais proposer</string>
 </resources>

@@ -62,9 +62,10 @@ Les spécialistes ne modifient aucun fichier.
 - Fonctions pliables testées par simulation seulement : « à valider sur Fold6 ».
 - Textes d'interface en français, dans `strings.xml`.
 - Sans locale UTF-8 (`LANG=C.UTF-8`), la compilation des tests échoue sur les noms accentués.
+- Tests Compose : une coroutine qui reprend sur le fil principal exige `shadowOf(Looper.getMainLooper()).idle()` dans `waitUntil`.
 
 ## État du projet
-- Fait : étapes 1 à 3 du plan. Ensuite : étapes 4 à 8.
+- Fait : étapes 1 à 4 du plan. Ensuite : étapes 5 à 8.
 
 ## Licence
 GPL-3.0 : tout nouveau fichier et toute dépendance restent compatibles.
