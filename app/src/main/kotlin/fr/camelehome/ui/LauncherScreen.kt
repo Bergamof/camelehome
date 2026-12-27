@@ -20,9 +20,12 @@ import fr.camelehome.ui.common.Badges
 import fr.camelehome.ui.common.LocalBadges
 import fr.camelehome.ui.drawer.DrawerScreen
 import fr.camelehome.ui.home.HomeScreen
+import fr.camelehome.ui.settings.OnboardingScreen
+import fr.camelehome.ui.settings.SettingsScreen
+import fr.camelehome.ui.theme.ChameleonBackground
 
 @Composable
-fun LauncherScreen(model: LauncherViewModel) {
+fun LauncherScreen(model: LauncherViewModel, host: HostActions) {
     val library by model.library.collectAsStateWithLifecycle()
     val view by model.viewState.collectAsStateWithLifecycle()
     val home by model.home.state.collectAsStateWithLifecycle()
@@ -42,21 +45,21 @@ fun LauncherScreen(model: LauncherViewModel) {
     }
     CompositionLocalProvider(LocalBadges provides badges) {
         Surface(Modifier.fillMaxSize()) {
-            BoxWithConstraints(Modifier.safeDrawingPadding().fillMaxSize()) {
-                val layout = HomeLayout.of(maxWidth.value.toInt(), maxHeight.value.toInt(), home.posture)
-                LaunchedEffect(layout.suggestions) { model.home.setCapacity(layout.suggestions) }
-                when (view.screen) {
-                    Screen.DRAWER -> DrawerScreen(library, view, model, layout.drawerHasGroupPane)
-                    else -> HomeScreen(library, home, model, layout)
-                }
-                library.apps.firstOrNull { it.key == view.menuApp }?.let {
-                    AppMenu(
-                        it,
-                        library,
-                        model,
-                        view.screen == Screen.HOME,
-                        home.placeId,
-                    )
+            ChameleonBackground(home.placeKind.takeIf { view.screen == Screen.HOME }) {
+                BoxWithConstraints(Modifier.safeDrawingPadding().fillMaxSize()) {
+                    val layout = HomeLayout.of(maxWidth.value.toInt(), maxHeight.value.toInt(), home.posture)
+                    LaunchedEffect(layout.suggestions) { model.home.setCapacity(layout.suggestions) }
+                    when {
+                        library.loaded && !library.settings.onboardingDone ->
+                            OnboardingScreen(host, model.preferences::finishOnboarding)
+                        view.screen == Screen.DRAWER ->
+                            DrawerScreen(library, view, model, layout.drawerHasGroupPane)
+                        view.screen == Screen.SETTINGS -> SettingsScreen(library, model, host)
+                        else -> HomeScreen(library, home, model, layout, host)
+                    }
+                    library.apps.firstOrNull { it.key == view.menuApp }?.let {
+                        AppMenu(it, library, model, view.screen == Screen.HOME, home.placeId)
+                    }
                 }
             }
         }

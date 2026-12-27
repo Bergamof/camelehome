@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Card as MaterialCard
+import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -40,12 +42,14 @@ import fr.camelehome.domain.PlaceKind
 import fr.camelehome.domain.PlacedWidget
 import fr.camelehome.domain.rankWidgets
 import fr.camelehome.domain.shareSlots
+import fr.camelehome.ui.HostActions
 import fr.camelehome.ui.LauncherViewModel
 import fr.camelehome.ui.LibraryState
 import fr.camelehome.ui.Screen
 import fr.camelehome.ui.common.AppTile
 import fr.camelehome.ui.widgets.CardView
 import fr.camelehome.ui.widgets.HostedWidget
+import fr.camelehome.widgets.WidgetProvider
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
@@ -61,6 +65,7 @@ fun HomeScreen(
     home: HomeState,
     model: LauncherViewModel,
     layout: HomeLayout,
+    host: HostActions,
     modifier: Modifier = Modifier,
 ) {
     val swipeUp = Modifier.pointerInput(Unit) {
@@ -75,7 +80,14 @@ fun HomeScreen(
     // Appareil posé : la lecture en cours se commande sur la moitié basse.
     val tabletop = layout.arrangement == HomeLayout.Arrangement.TABLETOP
     val media = home.cards.filterIsInstance<Card.Media>().takeIf { tabletop }.orEmpty()
-    val cards: @Composable () -> Unit = { Glance(home.cards - media.toSet(), widgets, home, model, layout, wide) }
+    val offer = home.widgetOffers.firstOrNull { offered ->
+        widgets.none { it.packageName == offered.packageName } &&
+            offered.component !in library.settings.dismissedWidgets
+    }
+    val cards: @Composable () -> Unit = {
+        Glance(home.cards - media.toSet(), widgets, home, model, layout, wide)
+        if (offer != null) WidgetOffer(offer, library, model, host)
+    }
     val content = modifier.fillMaxSize().then(swipeUp).padding(horizontal = 16.dp)
     when (layout.arrangement) {
         HomeLayout.Arrangement.SIDE_BY_SIDE -> Row(content) {
@@ -186,6 +198,22 @@ private fun Glance(
 }
 
 @Composable
+private fun WidgetOffer(offer: WidgetProvider, library: LibraryState, model: LauncherViewModel, host: HostActions) {
+    val app = library.apps.firstOrNull { it.key.packageName == offer.packageName }?.label ?: offer.label
+    MaterialCard(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+            Text(stringResource(R.string.widget_offer, app), style = MaterialTheme.typography.bodyMedium)
+            Row {
+                TextButton(onClick = { host.addWidget(offer) }) { Text(stringResource(R.string.add)) }
+                TextButton(onClick = { model.preferences.dismissWidgetOffer(offer.component) }) {
+                    Text(stringResource(R.string.no_thanks))
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun Suggestions(library: LibraryState, home: HomeState, model: LauncherViewModel, layout: HomeLayout) {
     val apps = library.apps.associateBy { it.key.encode() }
     val shown = home.suggestions.mapNotNull { apps[it.app] }.take(layout.suggestions)
@@ -207,7 +235,8 @@ private fun Suggestions(library: LibraryState, home: HomeState, model: LauncherV
 
 @Composable
 private fun AllAppsButton(model: LauncherViewModel) {
-    FilledTonalButton(onClick = { model.show(Screen.DRAWER) }, modifier = Modifier.padding(vertical = 12.dp)) {
-        Text(stringResource(R.string.all_apps))
+    Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ElevatedButton(onClick = { model.show(Screen.DRAWER) }) { Text(stringResource(R.string.all_apps)) }
+        ElevatedButton(onClick = { model.show(Screen.SETTINGS) }) { Text(stringResource(R.string.settings)) }
     }
 }

@@ -48,7 +48,7 @@ class NotificationTest {
     fun openMenu() {
         environment.notifications.notifications.value = listOf(message("1"))
         val model = environment.model()
-        compose.setContent { LauncherScreen(model) }
+        compose.setContent { LauncherScreen(model, environment.host) }
         waitFor("Gmail")
         compose.onNodeWithText("Gmail").performTouchInput { longClick() }
         waitFor("Camille 1")

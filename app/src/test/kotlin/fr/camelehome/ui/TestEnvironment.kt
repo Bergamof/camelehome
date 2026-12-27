@@ -29,6 +29,7 @@ import fr.camelehome.widgets.WidgetProvider
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 
 fun testApp(packageName: String, label: String, category: DeclaredCategory = DeclaredCategory.UNDEFINED) =
     AppInfo(AppKey(packageName, "Main", 0), label, 0, category)
@@ -102,11 +103,26 @@ class FakeWidgets : WidgetGateway {
     }
 }
 
+class FakeHost : HostActions {
+    val requested = mutableListOf<Access>()
+    val addedWidgets = mutableListOf<WidgetProvider>()
+
+    override fun isGranted(access: Access) = false
+    override fun request(access: Access) {
+        requested += access
+    }
+
+    override fun openOwnDetails() = Unit
+    override fun addWidget(provider: WidgetProvider) {
+        addedWidgets += provider
+    }
+}
+
 /** Base en mémoire et réglages jetables. */
 /** Un mardi à 8 h 00, heure universelle. */
 const val NOW = 1_735_632_000_000L
 
-class TestEnvironment {
+class TestEnvironment(onboarded: Boolean = true) {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     val database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
     val settings = SettingsStore(
@@ -120,6 +136,12 @@ class TestEnvironment {
     val cards = FakeCards()
     val widgets = FakeWidgets()
     var now = NOW
+
+    val host = FakeHost()
+
+    init {
+        if (onboarded) runBlocking { settings.setOnboardingDone() }
+    }
 
     fun model() = LauncherViewModel(source, database, settings, device, notifications, cards, widgets) { now }
 }

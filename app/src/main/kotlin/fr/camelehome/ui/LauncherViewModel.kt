@@ -20,6 +20,7 @@ import fr.camelehome.domain.Preferences
 import fr.camelehome.domain.UsageSummary
 import fr.camelehome.notifications.NotificationSource
 import fr.camelehome.ui.home.HomeModel
+import fr.camelehome.ui.settings.PreferenceModel
 import fr.camelehome.ui.widgets.WidgetModel
 import fr.camelehome.widgets.CardSource
 import fr.camelehome.widgets.WidgetGateway
@@ -108,12 +109,14 @@ class LauncherViewModel(
         device,
         notifications,
         cardSource,
+        widgetGateway::providers,
         library,
         source::defaultPackages,
         viewModelScope,
         clock,
     )
     val widgets = WidgetModel(db.widgets(), widgetGateway, viewModelScope)
+    val preferences = PreferenceModel(db, settingsStore, viewModelScope)
     val selection = SelectionActions(view, groupRepository, db, library, viewModelScope)
     val apps = AppActions(source, db, viewModelScope)
     val options = DrawerOptions(groupRepository, settingsStore, viewModelScope)

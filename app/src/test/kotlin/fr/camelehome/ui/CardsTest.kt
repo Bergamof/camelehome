@@ -27,7 +27,7 @@ class CardsTest {
 
     private fun open() {
         model = environment.model()
-        compose.setContent { LauncherScreen(model) }
+        compose.setContent { LauncherScreen(model, environment.host) }
     }
 
     private fun exists(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()

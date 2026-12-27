@@ -6,6 +6,7 @@ import fr.camelehome.data.AppDatabase
 import fr.camelehome.data.SettingsStore
 import fr.camelehome.data.toDomain
 import fr.camelehome.data.toEntity
+import fr.camelehome.domain.AppKey
 import fr.camelehome.domain.Card
 import fr.camelehome.domain.Launch
 import fr.camelehome.domain.Place
@@ -20,6 +21,7 @@ import fr.camelehome.notifications.NotificationSource
 import fr.camelehome.ui.LibraryState
 import fr.camelehome.widgets.CardSource
 import fr.camelehome.widgets.MediaCommand
+import fr.camelehome.widgets.WidgetProvider
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +48,8 @@ data class HomeState(
     val cards: List<Card> = emptyList(),
     /** Score de chaque application dans la situation actuelle, pour classer les widgets. */
     val scores: Map<String, Double> = emptyMap(),
+    /** Widgets d'applications utilisées ici, qui pourraient être ajoutés. */
+    val widgetOffers: List<WidgetProvider> = emptyList(),
 )
 
 /**
@@ -59,6 +63,7 @@ class HomeModel(
     private val device: DeviceContext,
     private val notifications: NotificationSource,
     val cardSource: CardSource,
+    private val widgetProviders: () -> List<WidgetProvider>,
     private val library: StateFlow<LibraryState>,
     private val defaultPackages: () -> List<String>,
     private val scope: CoroutineScope,
@@ -154,6 +159,7 @@ class HomeModel(
         mutable.update {
             it.copy(
                 suggestions = suggestions,
+                widgetOffers = offers(data, suggestions),
                 cards = cards,
                 scores = engine.scores(history, now).mapValues { entry -> entry.value.score },
                 placeKind = place?.let { p -> PlaceClusterer.kinds(places)[p.id] },
@@ -168,6 +174,16 @@ class HomeModel(
             .mapTo(HashSet()) { BadgeKey(it.packageName, it.userSerial) }
         return data.apps.filter { BadgeKey(it.key.packageName, it.key.userSerial) in waiting }
             .mapTo(HashSet()) { it.key.encode() }
+    }
+
+    /** Un widget par application parmi les premières suggestions réellement utilisées. */
+    private fun offers(data: LibraryState, suggestions: List<Suggestion>): List<WidgetProvider> {
+        val used = suggestions.filter { it.score > 0 }.take(OFFERED_APPS).mapNotNull { AppKey.decode(it.app) }
+        if (used.isEmpty()) return emptyList()
+        val providers = widgetProviders().filterNot { it.component in data.settings.dismissedWidgets }
+        return used.mapNotNull { key ->
+            providers.firstOrNull { it.packageName == key.packageName && it.userSerial == key.userSerial }
+        }
     }
 
     /** Retourne true si le lieu courant a changé. */
@@ -210,6 +226,7 @@ class HomeModel(
 
     private companion object {
         const val DEFAULT_CAPACITY = 8
+        const val OFFERED_APPS = 4
         const val MEDIA_DELAY_MS = 500L
         const val MINUTES_PER_HOUR = 60
         const val RECENT_MS = 30 * 60_000L

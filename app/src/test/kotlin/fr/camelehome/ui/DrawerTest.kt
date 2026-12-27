@@ -26,7 +26,7 @@ class DrawerTest {
     private fun open() {
         model = environment.model()
         model.show(Screen.DRAWER)
-        compose.setContent { LauncherScreen(model) }
+        compose.setContent { LauncherScreen(model, environment.host) }
         waitFor("Facebook")
     }
 

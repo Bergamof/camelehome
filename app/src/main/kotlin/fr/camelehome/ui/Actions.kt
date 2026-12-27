@@ -62,6 +62,9 @@ class AppActions(private val source: AppSource, private val db: AppDatabase, pri
 
     fun setHidden(key: AppKey, hidden: Boolean) = preference(key) { it.copy(hidden = hidden) }
 
+    /** Réaffiche une application masquée ou écartée des suggestions. */
+    fun restore(key: AppKey) = preference(key) { it.copy(hidden = false, neverSuggest = false, blockedPlaces = "") }
+
     fun neverSuggest(key: AppKey) = preference(key) { it.copy(neverSuggest = true, pinned = false) }
 
     fun blockAt(key: AppKey, placeId: Long) = preference(key) {
