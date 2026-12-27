@@ -1,4 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Caméléhome</string>
+    <string name="all_apps">Toutes les apps</string>
+    <string name="app_menu">Menu de l\'application</string>
+    <string name="search">Rechercher</string>
+    <string name="sorted_by">Tri : %1$s</string>
+    <string name="sort_alphabetical">alphabétique</string>
+    <string name="sort_last_used">dernière utilisation</string>
+    <string name="sort_most_used">plus utilisées</string>
+    <string name="sort_install_date">installation</string>
+    <string name="grouped">Groupées</string>
+    <string name="ungrouped">Non groupées</string>
+    <string name="all_groups">Toutes</string>
+    <string name="edit">Modifier</string>
+    <string name="rename">Renommer le groupe</string>
+    <string name="delete_group">Supprimer le groupe</string>
+    <plurals name="selected_count">
+        <item quantity="one">%1$d sélectionnée</item>
+        <item quantity="many">%1$d sélectionnées</item>
+        <item quantity="other">%1$d sélectionnées</item>
+    </plurals>
+    <string name="select">Sélectionner</string>
+    <string name="group">Grouper</string>
+    <string name="auto_group">Groupement automatique</string>
+    <string name="new_group">Nouveau groupe</string>
+    <string name="group_name">Nom du groupe</string>
+    <string name="ungroup">Retirer du groupe</string>
+    <string name="pin">Épingler à l\'accueil</string>
+    <string name="unpin">Désépingler</string>
+    <string name="hide">Masquer</string>
+    <string name="unhide">Ne plus masquer</string>
+    <string name="app_info">Infos sur l\'application</string>
+    <string name="uninstall">Désinstaller</string>
+    <string name="ok">Valider</string>
+    <string name="cancel">Annuler</string>
+    <string name="group_social">Réseaux sociaux</string>
+    <string name="group_communication">Communication</string>
+    <string name="group_games">Jeux</string>
+    <string name="group_music">Musique et audio</string>
+    <string name="group_video">Vidéo</string>
+    <string name="group_photo">Photo</string>
+    <string name="group_travel">Navigation et voyages</string>
+    <string name="group_productivity">Productivité</string>
+    <string name="group_news">Actualités</string>
+    <string name="group_finance">Finances</string>
+    <string name="group_shopping">Achats</string>
+    <string name="group_health">Santé et sport</string>
+    <string name="group_tools">Outils</string>
+    <string name="group_other">Autres</string>
 </resources>

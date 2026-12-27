@@ -61,9 +61,10 @@ Les spécialistes ne modifient aucun fichier.
 - Compose 1.13 exige compileSdk ≥ 37.1.
 - Fonctions pliables testées par simulation seulement : « à valider sur Fold6 ».
 - Textes d'interface en français, dans `strings.xml`.
+- Sans locale UTF-8 (`LANG=C.UTF-8`), la compilation des tests échoue sur les noms accentués.
 
 ## État du projet
-- Fait : initialisation. Ensuite : étapes 2 à 8 du plan.
+- Fait : étapes 1 à 3 du plan. Ensuite : étapes 4 à 8.
 
 ## Licence
 GPL-3.0 : tout nouveau fichier et toute dépendance restent compatibles.

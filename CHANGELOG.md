@@ -3,3 +3,8 @@
 Les notes de chaque version sont écrites pour l'utilisateur : ce qui est nouveau, ce qui est corrigé. Le technique n'y figure que pour un changement majeur.
 
 ## À venir
+
+### Nouveautés
+- Caméléhome peut devenir l'écran d'accueil du téléphone.
+- Liste de toutes les applications, avec recherche et quatre tris.
+- Groupes d'applications : à la main, ou rangement automatique par type.

@@ -8,3 +8,7 @@ style:
     ignoreAnnotated: ['Composable']
   UnusedPrivateFunction:
     ignoreAnnotated: ['Preview']
+complexity:
+  TooManyFunctions:
+    # Les implémentations d’interface ne comptent pas.
+    ignoreOverridden: true

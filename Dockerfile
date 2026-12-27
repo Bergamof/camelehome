@@ -1,8 +1,8 @@
 # Construit l'APK de développement sans SDK local : docker build --output out .
 FROM eclipse-temurin:25-jdk AS build
 ARG CMDLINE_TOOLS=17093898
-ENV ANDROID_HOME=/opt/android-sdk
-RUN apt-get update && apt-get install -y --no-install-recommends unzip \
+ENV ANDROID_HOME=/opt/android-sdk LANG=C.UTF-8
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates unzip \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home builder \
     && mkdir -p "$ANDROID_HOME/cmdline-tools" /src \
