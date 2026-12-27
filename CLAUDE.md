@@ -19,7 +19,7 @@ Plan validé par le propriétaire du projet (périmètre, comportement, écrans 
 - Serveurs MCP du projet : aucun. Un besoin s'ajoute dans `.mcp.json`, avec accord du propriétaire.
 
 ## CI
-- `.github/workflows/ci.yml` : sur chaque PR → lint, test, build, docker, securite → job `report` qui commente la PR. Toute nouvelle vérification va aussi dans les `needs` de `report`.
+- `.github/workflows/ci.yml` : sur chaque PR → lint, test, build, emulateur (`ci/smoke.sh`), docker, securite → job `report` qui commente la PR. Toute nouvelle vérification va aussi dans les `needs` de `report`.
 - Pas de Lighthouse (application native) : accessibilité vérifiée par les tests Compose.
 
 ## Équipe d'agents (`.claude/agents/`)
@@ -45,7 +45,7 @@ Les spécialistes ne modifient aucun fichier.
 
 ## Releases et versionnement
 - SemVer ; la version vit dans le tag git `vX.Y.Z` (passée au build par `-PappVersion`). `main` seule, pas de préversions.
-- Job lancé à la main par le propriétaire (`release.yml`) : version, tag, release GitHub avec l'APK signé.
+- Job lancé à la main par le propriétaire (`release.yml` + `ci/release.py`, testé par `python3 -m unittest discover -s ci`) : version, tag, release GitHub avec l'APK signé. Secrets : voir README.
 - `CHANGELOG.md` tenu à la main, section « À venir », en français simple : « Nouveautés » et « Problèmes corrigés ». Rien de technique sauf changement majeur. Toute modification visible y ajoute sa ligne.
 
 ## Architecture
@@ -61,11 +61,12 @@ Les spécialistes ne modifient aucun fichier.
 - Compose 1.13 exige compileSdk ≥ 37.1.
 - Fonctions pliables testées par simulation seulement : « à valider sur Fold6 ».
 - Textes d'interface en français, dans `strings.xml`.
+- Captures d'écran : `./gradlew testDebugUnitTest --tests 'fr.camelehome.ui.ScreenshotTest' -Proborazzi.test.record=true`.
 - Sans locale UTF-8 (`LANG=C.UTF-8`), la compilation des tests échoue sur les noms accentués.
 - Tests Compose : une coroutine qui reprend sur le fil principal exige `shadowOf(Looper.getMainLooper()).idle()` dans `waitUntil`.
 
 ## État du projet
-- Fait : étapes 1 à 5 du plan. Ensuite : étapes 6 à 8.
+- Fait : étapes 1 à 7 du plan. Reste : audits, première version.
 
 ## Licence
 GPL-3.0 : tout nouveau fichier et toute dépendance restent compatibles.
