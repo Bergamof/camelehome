@@ -66,7 +66,7 @@ Les spécialistes ne modifient aucun fichier.
 - Tests Compose : une coroutine qui reprend sur le fil principal exige `shadowOf(Looper.getMainLooper()).idle()` dans `waitUntil`.
 
 ## État du projet
-- Fait : étapes 1 à 7 du plan. Reste : audits, première version.
+- Fait : étapes 1 à 8 du plan et audits (aucun bloquant ni majeur). Reste : première version (clé de signature du propriétaire), essais sur appareil.
 
 ## Licence
 GPL-3.0 : tout nouveau fichier et toute dépendance restent compatibles.
