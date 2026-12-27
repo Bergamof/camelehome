@@ -11,6 +11,9 @@ import fr.camelehome.data.SystemAppSource
 import fr.camelehome.data.settingsDataStore
 import fr.camelehome.notifications.NotificationHub
 import fr.camelehome.notifications.NotificationSource
+import fr.camelehome.widgets.AndroidCardSource
+import fr.camelehome.widgets.AndroidWidgets
+import fr.camelehome.widgets.CardSource
 
 /** Injection manuelle des dépendances. */
 class AppContainer(context: Context) {
@@ -18,6 +21,8 @@ class AppContainer(context: Context) {
     val apps: AppSource by lazy { SystemAppSource(context) }
     val device: DeviceContext by lazy { AndroidDeviceContext(context) }
     val notifications: NotificationSource = NotificationHub
+    val cards: CardSource by lazy { AndroidCardSource(context) }
+    val widgets by lazy { AndroidWidgets(context) }
     val settings by lazy { SettingsStore(context.settingsDataStore) }
 }
 

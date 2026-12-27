@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "2dc273b13a2de23b008e657cf78730d9",
+    "identityHash": "58d40ed51ad85781009b2ab251cfac83",
     "entities": [
       {
         "tableName": "launches",
@@ -224,7 +224,7 @@
       },
       {
         "tableName": "widgets",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`widgetId` INTEGER NOT NULL, `provider` TEXT NOT NULL, `userSerial` INTEGER NOT NULL, `heightDp` INTEGER NOT NULL, PRIMARY KEY(`widgetId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`widgetId` INTEGER NOT NULL, `packageName` TEXT NOT NULL, `heightCompact` INTEGER NOT NULL, `heightWide` INTEGER NOT NULL, PRIMARY KEY(`widgetId`))",
         "fields": [
           {
             "fieldPath": "widgetId",
@@ -233,20 +233,20 @@
             "notNull": true
           },
           {
-            "fieldPath": "provider",
-            "columnName": "provider",
+            "fieldPath": "packageName",
+            "columnName": "packageName",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "userSerial",
-            "columnName": "userSerial",
+            "fieldPath": "heightCompact",
+            "columnName": "heightCompact",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "heightDp",
-            "columnName": "heightDp",
+            "fieldPath": "heightWide",
+            "columnName": "heightWide",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -261,7 +261,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2dc273b13a2de23b008e657cf78730d9')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '58d40ed51ad85781009b2ab251cfac83')"
     ]
   }
 }

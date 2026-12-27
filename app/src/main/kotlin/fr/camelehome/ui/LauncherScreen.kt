@@ -47,7 +47,7 @@ fun LauncherScreen(model: LauncherViewModel) {
                 LaunchedEffect(layout.suggestions) { model.home.setCapacity(layout.suggestions) }
                 when (view.screen) {
                     Screen.DRAWER -> DrawerScreen(library, view, model, layout.drawerHasGroupPane)
-                    else -> HomeScreen(library, home, model, layout, cards = {})
+                    else -> HomeScreen(library, home, model, layout)
                 }
                 library.apps.firstOrNull { it.key == view.menuApp }?.let {
                     AppMenu(

@@ -31,6 +31,8 @@ class MainActivity : ComponentActivity() {
                     container.settings,
                     container.device,
                     container.notifications,
+                    container.cards,
+                    container.widgets,
                 )
             }
         }

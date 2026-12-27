@@ -31,14 +31,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import fr.camelehome.R
+import fr.camelehome.domain.Card
 import fr.camelehome.domain.HomeLayout
 import fr.camelehome.domain.PlaceKind
+import fr.camelehome.domain.PlacedWidget
+import fr.camelehome.domain.rankWidgets
+import fr.camelehome.domain.shareSlots
 import fr.camelehome.ui.LauncherViewModel
 import fr.camelehome.ui.LibraryState
 import fr.camelehome.ui.Screen
 import fr.camelehome.ui.common.AppTile
+import fr.camelehome.ui.widgets.CardView
+import fr.camelehome.ui.widgets.HostedWidget
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
@@ -54,7 +61,6 @@ fun HomeScreen(
     home: HomeState,
     model: LauncherViewModel,
     layout: HomeLayout,
-    cards: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val swipeUp = Modifier.pointerInput(Unit) {
@@ -64,6 +70,12 @@ fun HomeScreen(
             onDragEnd = { if (distance < -SWIPE_THRESHOLD) model.show(Screen.DRAWER) },
         ) { _, amount -> distance += amount }
     }
+    val widgets by model.widgets.placed.collectAsStateWithLifecycle()
+    val wide = layout.arrangement == HomeLayout.Arrangement.SIDE_BY_SIDE
+    // Appareil posé : la lecture en cours se commande sur la moitié basse.
+    val tabletop = layout.arrangement == HomeLayout.Arrangement.TABLETOP
+    val media = home.cards.filterIsInstance<Card.Media>().takeIf { tabletop }.orEmpty()
+    val cards: @Composable () -> Unit = { Glance(home.cards - media.toSet(), widgets, home, model, layout, wide) }
     val content = modifier.fillMaxSize().then(swipeUp).padding(horizontal = 16.dp)
     when (layout.arrangement) {
         HomeLayout.Arrangement.SIDE_BY_SIDE -> Row(content) {
@@ -90,6 +102,7 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.Bottom,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                media.forEach { CardView(it, model.home.cardSource, model.home::media) }
                 Suggestions(library, home, model, layout)
                 AllAppsButton(model)
             }
@@ -144,6 +157,31 @@ private fun Header(home: HomeState, large: Boolean = false) {
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(top = 8.dp).semantics { heading() },
         )
+    }
+}
+
+/** Cartes et widgets, dans la limite des emplacements de l'écran. */
+@Composable
+private fun Glance(
+    cards: List<Card>,
+    widgets: List<PlacedWidget>,
+    home: HomeState,
+    model: LauncherViewModel,
+    layout: HomeLayout,
+    wide: Boolean,
+) {
+    val (cardCount, widgetCount) = shareSlots(layout.cards, cards.size, widgets.size)
+    val items: List<@Composable (Modifier) -> Unit> =
+        cards.take(cardCount).map { card ->
+            @Composable { modifier: Modifier -> CardView(card, model.home.cardSource, model.home::media, modifier) }
+        } + rankWidgets(widgets, home.scores).take(widgetCount).map { widget ->
+            @Composable { modifier: Modifier -> HostedWidget(widget, wide, model.widgets, modifier) }
+        }
+    items.chunked(layout.cardColumns).forEach { row ->
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { it(Modifier.weight(1f)) }
+            repeat(layout.cardColumns - row.size) { Spacer(Modifier.weight(1f)) }
+        }
     }
 }
 

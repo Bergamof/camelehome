@@ -57,7 +57,13 @@ data class PreferenceEntity(
 )
 
 @Entity(tableName = "widgets")
-data class WidgetEntity(@PrimaryKey val widgetId: Int, val provider: String, val userSerial: Long, val heightDp: Int)
+data class WidgetEntity(
+    @PrimaryKey val widgetId: Int,
+    val packageName: String,
+    /** Hauteurs choisies pour les écrans étroits et larges. */
+    val heightCompact: Int,
+    val heightWide: Int,
+)
 
 @Dao
 interface LaunchDao {

@@ -6,6 +6,7 @@ import fr.camelehome.data.AppDatabase
 import fr.camelehome.data.SettingsStore
 import fr.camelehome.data.toDomain
 import fr.camelehome.data.toEntity
+import fr.camelehome.domain.Card
 import fr.camelehome.domain.Launch
 import fr.camelehome.domain.Place
 import fr.camelehome.domain.PlaceClusterer
@@ -17,9 +18,12 @@ import fr.camelehome.domain.SuggestionEngine
 import fr.camelehome.notifications.BadgeKey
 import fr.camelehome.notifications.NotificationSource
 import fr.camelehome.ui.LibraryState
+import fr.camelehome.widgets.CardSource
+import fr.camelehome.widgets.MediaCommand
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,6 +43,9 @@ data class HomeState(
     val placeName: String? = null,
     val placeId: Long? = null,
     val posture: Posture = Posture.FOLDED,
+    val cards: List<Card> = emptyList(),
+    /** Score de chaque application dans la situation actuelle, pour classer les widgets. */
+    val scores: Map<String, Double> = emptyMap(),
 )
 
 /**
@@ -51,6 +58,7 @@ class HomeModel(
     private val settings: SettingsStore,
     private val device: DeviceContext,
     private val notifications: NotificationSource,
+    val cardSource: CardSource,
     private val library: StateFlow<LibraryState>,
     private val defaultPackages: () -> List<String>,
     private val scope: CoroutineScope,
@@ -91,6 +99,15 @@ class HomeModel(
         }
     }
 
+    fun media(command: MediaCommand) {
+        cardSource.media(command)
+        scope.launch {
+            // Le lecteur met un instant à publier son nouvel état.
+            delay(MEDIA_DELAY_MS)
+            refresh()
+        }
+    }
+
     /** La situation actuelle, telle qu'elle sera enregistrée avec un lancement. */
     suspend fun situation(time: Long = clock()): Situation {
         val local = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault())
@@ -120,8 +137,10 @@ class HomeModel(
         val byPackage = data.apps.groupBy { it.key.packageName }
         val defaults = defaultPackages().mapNotNull { byPackage[it]?.firstOrNull()?.key?.encode() } +
             data.apps.sortedBy { it.label.lowercase() }.map { it.key.encode() }
+        val history = db.launches().since(now.time - HISTORY_MS).map { it.toDomain() }
+        val cards = cardSource.cards(now.time)
         val suggestions = engine.suggest(
-            history = db.launches().since(now.time - HISTORY_MS).map { it.toDomain() },
+            history = history,
             now = now,
             available = data.apps.mapTo(HashSet()) { it.key.encode() },
             count = capacity,
@@ -135,6 +154,8 @@ class HomeModel(
         mutable.update {
             it.copy(
                 suggestions = suggestions,
+                cards = cards,
+                scores = engine.scores(history, now).mapValues { entry -> entry.value.score },
                 placeKind = place?.let { p -> PlaceClusterer.kinds(places)[p.id] },
                 placeName = place?.name,
             )
@@ -189,6 +210,7 @@ class HomeModel(
 
     private companion object {
         const val DEFAULT_CAPACITY = 8
+        const val MEDIA_DELAY_MS = 500L
         const val MINUTES_PER_HOUR = 60
         const val RECENT_MS = 30 * 60_000L
         const val SEQUENCE_MS = 10 * 60_000L

@@ -10,3 +10,4 @@ Les notes de chaque version sont écrites pour l'utilisateur : ce qui est nouvea
 - Groupes d'applications : à la main, ou rangement automatique par type.
 - Accueil qui propose les applications utiles selon l'heure, le lieu, le casque, la charge et la façon dont le téléphone est plié.
 - Pastilles sur les icônes, notifications dans le menu d'une application et réponse directe.
+- Cartes « prochain rendez-vous », « prochaine alarme », « lecture en cours » et « batterie faible » sur l'accueil.

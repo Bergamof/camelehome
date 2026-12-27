@@ -20,6 +20,9 @@ import fr.camelehome.domain.Preferences
 import fr.camelehome.domain.UsageSummary
 import fr.camelehome.notifications.NotificationSource
 import fr.camelehome.ui.home.HomeModel
+import fr.camelehome.ui.widgets.WidgetModel
+import fr.camelehome.widgets.CardSource
+import fr.camelehome.widgets.WidgetGateway
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +64,8 @@ class LauncherViewModel(
     private val settingsStore: SettingsStore,
     device: DeviceContext,
     val notifications: NotificationSource,
+    cardSource: CardSource,
+    widgetGateway: WidgetGateway,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     private val groupRepository = GroupRepository(db)
@@ -102,11 +107,13 @@ class LauncherViewModel(
         settingsStore,
         device,
         notifications,
+        cardSource,
         library,
         source::defaultPackages,
         viewModelScope,
         clock,
     )
+    val widgets = WidgetModel(db.widgets(), widgetGateway, viewModelScope)
     val selection = SelectionActions(view, groupRepository, db, library, viewModelScope)
     val apps = AppActions(source, db, viewModelScope)
     val options = DrawerOptions(groupRepository, settingsStore, viewModelScope)
