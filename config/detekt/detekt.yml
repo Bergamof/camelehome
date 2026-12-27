@@ -1,0 +1,10 @@
+# Écarts à la configuration par défaut de detekt, pour les conventions Compose.
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+style:
+  MagicNumber:
+    ignorePropertyDeclaration: true
+    ignoreAnnotated: ['Composable']
+  UnusedPrivateFunction:
+    ignoreAnnotated: ['Preview']

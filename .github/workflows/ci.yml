@@ -1,0 +1,166 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint & format
+    runs-on: ubuntu-latest
+    outputs:
+      summary: ${{ steps.summary.outputs.summary }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with: { java-version-file: .sdkmanrc, distribution: temurin }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      - run: ./gradlew ktlintCheck detekt lintDebug --continue
+      - id: summary
+        if: always()
+        run: |
+          report=app/build/reports/lint-results-debug.xml
+          if [ -f "$report" ]; then n=$(grep -c '<issue$' "$report" || true); else n='?'; fi
+          echo "summary=$n problème(s) Android Lint" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    outputs:
+      summary: ${{ steps.summary.outputs.summary }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with: { java-version-file: .sdkmanrc, distribution: temurin }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      - run: ./gradlew testDebugUnitTest
+      - id: summary
+        if: always()
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          suites = [ET.parse(f).getroot() for f in glob.glob('app/build/test-results/**/*.xml', recursive=True)]
+          total = lambda k: sum(int(s.get(k, 0)) for s in suites)
+          print(f"summary={total('tests')} tests, {total('failures') + total('errors')} échec(s), {total('skipped')} ignoré(s)")
+          PY
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    outputs:
+      summary: ${{ steps.summary.outputs.summary }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with: { java-version-file: .sdkmanrc, distribution: temurin }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      - run: ./gradlew assembleDebug assembleRelease
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: apk-debug
+          path: app/build/outputs/apk/debug/*.apk
+      - id: summary
+        if: always()
+        run: |
+          size=$(du -h app/build/outputs/apk/release/*.apk 2>/dev/null | cut -f1)
+          echo "summary=APK release : ${size:-absent}" >> "$GITHUB_OUTPUT"
+
+  docker:
+    name: Image Docker
+    runs-on: ubuntu-latest
+    outputs:
+      summary: ${{ steps.summary.outputs.summary }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: docker build --output out .
+      - id: summary
+        if: always()
+        run: echo "summary=$([ -f out/camelehome.apk ] && echo 'APK construit' || echo 'échec')" >> "$GITHUB_OUTPUT"
+
+  securite:
+    name: Sécurité
+    runs-on: ubuntu-latest
+    outputs:
+      summary: ${{ steps.summary.outputs.summary }}
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      OSV_VERSION: 2.8.1
+      SEMGREP_VERSION: 1.190.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with: { java-version-file: .sdkmanrc, distribution: temurin }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      - name: Secrets (gitleaks)
+        id: gitleaks
+        run: |
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar xz -C /tmp gitleaks
+          /tmp/gitleaks git --redact .
+      - name: Dépendances (osv-scanner)
+        id: osv
+        if: always()
+        run: |
+          curl -fsSL -o /tmp/osv "https://github.com/google/osv-scanner/releases/download/v$OSV_VERSION/osv-scanner_linux_amd64"
+          chmod +x /tmp/osv
+          ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --write-locks -PlockForScan -q
+          /tmp/osv scan source --lockfile app/gradle.lockfile
+      - name: Analyse statique (semgrep)
+        id: semgrep
+        if: always()
+        run: |
+          pipx run "semgrep==$SEMGREP_VERSION" scan --config p/kotlin --config p/secrets --config p/github-actions --error --metrics=off
+      - id: summary
+        if: always()
+        run: echo "summary=secrets ${{ steps.gitleaks.outcome }}, dépendances ${{ steps.osv.outcome }}, semgrep ${{ steps.semgrep.outcome }}" >> "$GITHUB_OUTPUT"
+
+  report:
+    name: Compte rendu
+    needs: [lint, test, build, docker, securite]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        with:
+          script: |
+            try {
+              const needs = JSON.parse(process.env.NEEDS);
+              const icons = { success: '✅', failure: '❌', cancelled: '⚠️', skipped: '⏭️' };
+              const results = Object.values(needs).map(n => n.result);
+              const global = results.every(r => r === 'success') ? '✅'
+                : results.includes('failure') ? '❌' : '⚠️';
+              const rows = Object.entries(needs).map(([job, n]) =>
+                `| ${job} | ${icons[n.result] ?? '❔'} ${n.result} | ${n.outputs?.summary || '—'} |`);
+              const sha = context.payload.pull_request.head.sha.slice(0, 7);
+              const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+              const body = [
+                `## ${global} Compte rendu CI`,
+                '',
+                `Commit testé : \`${sha}\` — [logs détaillés](${runUrl})`,
+                '',
+                '| Vérification | Résultat | Résumé |',
+                '|---|---|---|',
+                ...rows,
+              ].join('\n');
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.payload.pull_request.number,
+                body,
+              });
+            } catch (error) {
+              core.warning(`Compte rendu non publié : ${error.message}`);
+            }
