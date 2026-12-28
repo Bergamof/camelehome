@@ -33,6 +33,15 @@ java -version
 
 Indiquer le SDK Android par la variable `ANDROID_HOME`, ou par `sdk.dir=…` dans `local.properties`.
 
+## Script de configuration
+Sous Linux ou macOS (WSL sous Windows), un menu regroupe les réglages courants :
+
+```bash
+./configurer.sh
+```
+
+Chaque choix s'appelle aussi directement : `poste` (Java 25 et SDK Android), `apk` (APK de développement dans `out/`, construit ici ou repris de la CI), `installer` (envoi sur un appareil par ADB), `signature` (clé et secrets des releases), `protection` (ni force-push ni suppression de `main`).
+
 ## Lancement, tests, build
 
 ```bash
@@ -57,29 +66,13 @@ docker build --output out .
 Télécharger l'APK de la [dernière version](https://github.com/Bergamof/camelehome/releases/latest) sur l'appareil et l'ouvrir. Au premier lancement, Caméléhome propose ses autorisations, toutes facultatives. Si Android en refuse une, ouvrir la fiche de l'application, menu ⋮, « Autoriser les paramètres restreints ».
 
 ## Publier une version
-Une seule fois, créer la clé de signature et **la sauvegarder** : sans elle, les versions suivantes ne s'installeront pas par-dessus les précédentes.
+Une seule fois, avec GitHub CLI connecté (`gh auth login`) :
 
 ```bash
-keytool -genkeypair -v -keystore ~/camelehome.jks -alias camelehome -keyalg RSA -keysize 4096 -validity 10000
+./configurer.sh signature
 ```
 
-Puis l'enregistrer dans les secrets du dépôt (`gh` demandera les mots de passe) :
-
-```bash
-base64 -w0 ~/camelehome.jks | gh secret set KEYSTORE_BASE64 -R Bergamof/camelehome
-```
-
-```bash
-gh secret set KEYSTORE_PASSWORD -R Bergamof/camelehome
-```
-
-```bash
-gh secret set KEY_ALIAS -R Bergamof/camelehome --body camelehome
-```
-
-```bash
-gh secret set KEY_PASSWORD -R Bergamof/camelehome
-```
+Le script crée `~/camelehome.jks` s'il n'existe pas et enregistre les secrets dans l'environnement GitHub `release`, limité à `main`. **Sauvegarder la clé et son mot de passe** : sans eux, les versions suivantes ne s'installeront pas par-dessus les précédentes.
 
 Ensuite, pour chaque version : onglet « Actions » → « Release » → « Run workflow », choisir corrective, mineure ou majeure. Les notes viennent de la section « À venir » de `CHANGELOG.md`.
 
@@ -93,7 +86,7 @@ Ensuite, pour chaque version : onglet « Actions » → « Release » → « Run
 
 ## Intégration continue
 Chaque envoi sur `main` et chaque pull request passent lint, tests, build, parcours sur émulateur (téléphone et pliable), image Docker et contrôles de sécurité. Les pull requests reçoivent un commentaire récapitulatif.
-Protéger `main` en rendant ces vérifications obligatoires.
+La publication d'une version exige que ces vérifications aient réussi sur le commit publié.
 
 ## Licence
 [GPL-3.0](LICENSE).

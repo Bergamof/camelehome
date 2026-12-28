@@ -13,6 +13,7 @@ Plan validé par le propriétaire du projet (périmètre, comportement, écrans 
 - Tests : `./gradlew testDebugUnitTest` (un seul : `--tests 'fr.camelehome.MainActivityTest'`)
 - Build : `./gradlew assembleDebug` ; release : `./gradlew assembleRelease -PappVersion=X.Y.Z`
 - Installation : `./gradlew installDebug`
+- Configuration, APK et ADB : `./configurer.sh` (testé par `python3 -m unittest discover -s ci`, analysé par `shellcheck` en CI)
 
 ## Contexte et outils MCP
 - Connecteurs claude.ai coupés (`disableClaudeAiConnectors` dans `.claude/settings.json`).
