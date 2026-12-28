@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import fr.camelehome.R
 import fr.camelehome.ui.Access
 import fr.camelehome.ui.HostActions
+import fr.camelehome.ui.common.actionOn
 
 private fun texts(access: Access) = when (access) {
     Access.HOME_ROLE -> R.string.access_home to R.string.access_home_why
@@ -51,7 +52,10 @@ fun AccessList(host: HostActions) {
                 if (granted) {
                     Text(stringResource(R.string.granted), style = MaterialTheme.typography.labelLarge)
                 } else {
-                    Button(onClick = { host.request(access) }) { Text(stringResource(R.string.allow)) }
+                    Button(
+                        onClick = { host.request(access) },
+                        modifier = Modifier.actionOn(R.string.allow, stringResource(title)),
+                    ) { Text(stringResource(R.string.allow)) }
                 }
             }
         }

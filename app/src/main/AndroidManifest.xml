@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Pas de permission INTERNET : rien ne quitte l'appareil. -->
+    <!-- Exigée par certaines horloges pour ouvrir la liste des alarmes depuis la carte. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <!-- Lieux appris sur l'appareil, seulement quand l'accueil est affiché. -->

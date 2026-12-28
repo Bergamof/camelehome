@@ -58,7 +58,14 @@ class FakeDeviceContext : DeviceContext {
 
     override fun headset() = headset
     override fun charging() = false
-    override suspend fun position() = position
+    var onPosition: () -> Unit = {}
+
+    override fun canLocate() = position != null
+
+    override suspend fun position(): Position? {
+        onPosition()
+        return position
+    }
     override fun usageSince(since: Long) = usage?.filter { it.time >= since }
 }
 

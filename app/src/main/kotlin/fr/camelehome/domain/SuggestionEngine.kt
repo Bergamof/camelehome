@@ -71,7 +71,11 @@ class SuggestionEngine(private val halfLifeDays: Double = 14.0) {
             app !in preferences.neverSuggest &&
             now.placeId !in preferences.blockedPlaces[app].orEmpty()
 
-        val pinned = preferences.pinned.filter { it in available && it !in preferences.hidden }.take(count)
+        val pinned = preferences.pinned
+            .filter {
+                it in available && it !in preferences.hidden && now.placeId !in preferences.blockedPlaces[it].orEmpty()
+            }
+            .take(count)
             .map { Suggestion(it, Double.MAX_VALUE, Reason.PINNED) }
         val taken = pinned.mapTo(HashSet()) { it.app }
         val ranked = scores(history, now).values

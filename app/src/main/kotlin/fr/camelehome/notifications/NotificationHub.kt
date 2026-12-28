@@ -13,6 +13,8 @@ import android.os.UserManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +24,13 @@ object NotificationHub : NotificationSource {
     private val mutable = MutableStateFlow(emptyList<AppNotification>())
     override val notifications: StateFlow<List<AppNotification>> = mutable.asStateFlow()
 
+    private val worker = Executors.newSingleThreadExecutor()
+    private val pending = AtomicBoolean()
+
+    @Volatile
     private var service: NotificationListener? = null
+
+    @Volatile
     private var originals: Map<String, Notification> = emptyMap()
 
     fun attach(listener: NotificationListener?) {
@@ -30,7 +38,17 @@ object NotificationHub : NotificationSource {
         refresh()
     }
 
+    /** Les notifications arrivées en rafale sont relues en une fois. */
     fun refresh() {
+        if (pending.compareAndSet(false, true)) {
+            worker.execute {
+                pending.set(false)
+                load()
+            }
+        }
+    }
+
+    private fun load() {
         val listener = service
         val current = listener?.let { runCatching { it.activeNotifications }.getOrNull() }.orEmpty()
             .filter { it.packageName != listener?.packageName && !it.isGroupSummary() }

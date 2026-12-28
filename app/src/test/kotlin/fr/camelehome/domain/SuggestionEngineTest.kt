@@ -1,6 +1,7 @@
 package fr.camelehome.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 private const val HOME = 1L
@@ -20,6 +21,13 @@ class SuggestionEngineTest {
 
     private fun top(now: Situation, count: Int = 1, preferences: Preferences = Preferences()) =
         engine.suggest(history, now, available, count, preferences).map { it.app }
+
+    @Test
+    fun `une application épinglée reste écartée des lieux refusés`() {
+        val now = history.first().situation.copy(placeId = 7)
+        val preferences = Preferences(pinned = listOf("tel"), blockedPlaces = mapOf("tel" to setOf(7L)))
+        assertFalse("tel" in top(now, 5, preferences))
+    }
 
     @Test
     fun `la suggestion suit l'heure et le lieu`() {

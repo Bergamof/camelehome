@@ -41,6 +41,7 @@ import fr.camelehome.ui.LauncherViewModel
 import fr.camelehome.ui.LibraryState
 import fr.camelehome.ui.common.ConfirmDialog
 import fr.camelehome.ui.common.NameDialog
+import fr.camelehome.ui.common.actionOn
 import fr.camelehome.widgets.WidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -48,6 +49,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SettingsScreen(library: LibraryState, model: LauncherViewModel, host: HostActions) {
     val places by model.preferences.places.collectAsStateWithLifecycle()
+    val placed by model.widgets.placed.collectAsStateWithLifecycle()
     val providers by produceState<List<WidgetProvider>?>(null) {
         value = withContext(Dispatchers.IO) { model.widgets.gateway.providers() }
     }
@@ -68,6 +70,14 @@ fun SettingsScreen(library: LibraryState, model: LauncherViewModel, host: HostAc
             if (excludedApps.isEmpty()) Text(stringResource(R.string.no_excluded_apps))
             excludedApps.forEach { app ->
                 SettingRow(app.label, R.string.restore) { model.apps.restore(app.key) }
+            }
+        }
+        // Tous les widgets ajoutés, y compris ceux que l'accueil n'a pas la place d'afficher.
+        section(R.string.home_widgets) {
+            if (placed.isEmpty()) Text(stringResource(R.string.no_home_widgets))
+            placed.forEach { widget ->
+                val app = appNames[widget.packageName] ?: widget.packageName
+                SettingRow(app, R.string.remove) { model.widgets.remove(widget.id) }
             }
         }
         section(R.string.history) { ClearHistory(model.preferences::clearHistory) }
@@ -110,7 +120,7 @@ private fun LazyListScope.section(title: Int, content: @Composable () -> Unit) {
 private fun SettingRow(label: String, action: Int, onClick: () -> Unit) {
     Row(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
-        TextButton(onClick = onClick) { Text(stringResource(action)) }
+        TextButton(onClick = onClick, modifier = Modifier.actionOn(action, label)) { Text(stringResource(action)) }
     }
 }
 

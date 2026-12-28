@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -39,7 +40,12 @@ class MainActivity :
     HostActions {
     private val container get() = (application as CamelehomeApp).container
     private lateinit var widgetAdder: WidgetAdder
-    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+    private var asked = ""
+    private var askedAt = 0L
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // Après plusieurs refus, Android répond aussitôt sans rien montrer : il reste la fiche de l'application.
+        val silent = SystemClock.elapsedRealtime() - askedAt < SILENT_REFUSAL_MS
+        if (!granted && silent && !shouldShowRequestPermissionRationale(asked)) openOwnDetails()
         model.home.resume()
     }
 
@@ -126,11 +132,17 @@ class MainActivity :
                 getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_HOME),
                 0,
             )
-            Access.LOCATION -> permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-            Access.CALENDAR -> permission.launch(Manifest.permission.READ_CALENDAR)
+            Access.LOCATION -> ask(Manifest.permission.ACCESS_COARSE_LOCATION)
+            Access.CALENDAR -> ask(Manifest.permission.READ_CALENDAR)
             Access.USAGE -> open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
             Access.NOTIFICATIONS -> open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
+    }
+
+    private fun ask(name: String) {
+        asked = name
+        askedAt = SystemClock.elapsedRealtime()
+        permission.launch(name)
     }
 
     override fun openOwnDetails() =
@@ -140,5 +152,9 @@ class MainActivity :
 
     private fun open(intent: Intent) {
         runCatching { startActivity(intent) }.onFailure { Log.w("Camelehome", "Réglage introuvable", it) }
+    }
+
+    private companion object {
+        const val SILENT_REFUSAL_MS = 500L
     }
 }

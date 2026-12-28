@@ -1,6 +1,7 @@
 package fr.camelehome.ui
 
 import android.os.Looper
+import fr.camelehome.context.Position
 import fr.camelehome.context.UsageEvent
 import fr.camelehome.data.GroupRepository
 import fr.camelehome.data.LaunchEntity
@@ -112,6 +113,40 @@ class HomeModelTest {
         environment.model()
         await { runBlocking { widgets.observe().first().size } == 1 }
         assertEquals(1, widgets.observe().first().single().widgetId)
+    }
+
+    @Test
+    fun `une position tardive ne déplace pas les icônes`() {
+        val last = environment.source.apps.value.last().key.encode()
+        val model = environment.model()
+        model.home.resume()
+        await { model.home.state.value.suggestions.isNotEmpty() }
+        val shown = model.home.state.value.suggestions.map { it.app }
+        environment.device.position = Position(48.0, 2.0)
+        // Pendant que la position se fait attendre, une autre application devient la plus utilisée.
+        environment.device.onPosition = {
+            environment.now += 5_000
+            repeat(5) { launch(last, NOW - 1_000L * it) }
+        }
+        model.home.resume()
+        await { model.home.state.value.placeId != null && launches().size == 5 }
+        Thread.sleep(200)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(shown, model.home.state.value.suggestions.map { it.app })
+    }
+
+    @Test
+    fun `sans accès à la position, l'ancien lieu est oublié`() {
+        environment.device.position = Position(48.0, 2.0)
+        val model = environment.model()
+        model.home.resume()
+        await { model.home.state.value.placeId != null }
+        environment.device.position = null
+        // La première reprise peut finir encore : on redemande jusqu'à ce qu'elle soit prise en compte.
+        await {
+            model.home.resume()
+            model.home.state.value.placeId == null
+        }
     }
 
     private companion object {

@@ -58,6 +58,7 @@ import fr.camelehome.ui.common.ConfirmDialog
 import fr.camelehome.ui.common.LocalBadges
 import fr.camelehome.ui.common.NameDialog
 import fr.camelehome.ui.common.NotificationBadge
+import fr.camelehome.ui.common.actionOn
 import fr.camelehome.ui.common.groupName
 
 @Composable
@@ -305,7 +306,7 @@ private fun GroupEditMenu(group: AppGroup, model: LauncherViewModel) {
     var menu by remember { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
-    TextButton(onClick = { menu = true }) {
+    TextButton(onClick = { menu = true }, modifier = Modifier.actionOn(R.string.edit, group.name)) {
         Text(stringResource(R.string.edit))
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(

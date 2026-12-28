@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import fr.camelehome.data.BadgeMode
 import fr.camelehome.data.LaunchEntity
+import fr.camelehome.data.WidgetEntity
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -81,6 +82,16 @@ class SettingsTest {
         assertEquals(1, count())
         compose.onNodeWithText("Confirmer l'effacement").performClick()
         await { count() == 0 }
+    }
+
+    @Test
+    fun `tout widget ajouté peut être retiré depuis les réglages`() {
+        open()
+        runBlocking { environment.database.widgets().upsert(WidgetEntity(7, "a.b", 160, 160)) }
+        await { model.widgets.placed.value.isNotEmpty() }
+        click("Retirer")
+        await { model.widgets.placed.value.isEmpty() }
+        assertEquals(listOf(7), environment.widgets.removed)
     }
 
     @Test

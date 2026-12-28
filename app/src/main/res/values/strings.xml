@@ -127,4 +127,9 @@
     <string name="no_result">Aucune application trouvée</string>
     <string name="collapsed">Replié</string>
     <string name="expanded">Déplié</string>
+    <string name="reply_sent">Réponse envoyée</string>
+    <string name="action_on">%1$s : %2$s</string>
+    <string name="home_widgets">Widgets sur l\'accueil</string>
+    <string name="no_home_widgets">Aucun widget ajouté.</string>
+    <string name="remove">Retirer</string>
 </resources>

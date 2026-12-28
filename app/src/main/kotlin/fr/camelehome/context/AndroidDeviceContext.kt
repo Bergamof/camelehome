@@ -24,13 +24,15 @@ class AndroidDeviceContext(private val context: Context) : DeviceContext {
 
     override fun charging(): Boolean = context.getSystemService(BatteryManager::class.java).isCharging
 
-    @SuppressLint("MissingPermission")
-    override suspend fun position(): Position? {
-        val manager = context.getSystemService(LocationManager::class.java)
-        val provider = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER)
-            .firstOrNull { manager.allProviders.contains(it) && manager.isProviderEnabled(it) }
-        return provider?.takeIf { hasLocationPermission(context) }?.let { current(manager, it) }
-    }
+    private val locations get() = context.getSystemService(LocationManager::class.java)
+
+    private fun provider() = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        .firstOrNull { locations.allProviders.contains(it) && locations.isProviderEnabled(it) }
+        ?.takeIf { hasLocationPermission(context) }
+
+    override fun canLocate(): Boolean = provider() != null
+
+    override suspend fun position(): Position? = provider()?.let { current(locations, it) }
 
     @SuppressLint("MissingPermission")
     private suspend fun current(manager: LocationManager, provider: String): Position? =

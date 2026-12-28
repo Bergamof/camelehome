@@ -11,6 +11,9 @@ interface DeviceContext {
 
     fun charging(): Boolean
 
+    /** Vrai si la position est autorisée et la localisation active. */
+    fun canLocate(): Boolean
+
     /** Position approximative, ou null si elle n'est pas accessible. */
     suspend fun position(): Position?
 

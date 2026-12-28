@@ -25,9 +25,11 @@ fun sortApps(
     return apps.sortedWith(order)
 }
 
+private val MARKS = Regex("\\p{Mn}+")
+
 /** Recherche insensible à la casse et aux accents. */
 fun matchesQuery(label: String, query: String): Boolean = fold(label).contains(fold(query.trim()))
 
 internal fun fold(text: String): String = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
-    .replace(Regex("\\p{Mn}+"), "")
+    .replace(MARKS, "")
     .lowercase(Locale.ROOT)

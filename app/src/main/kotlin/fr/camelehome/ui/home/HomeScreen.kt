@@ -22,7 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -239,18 +241,20 @@ private fun WidgetOffer(offer: WidgetProvider, library: LibraryState, model: Lau
 
 @Composable
 private fun Suggestions(library: LibraryState, home: HomeState, model: LauncherViewModel, layout: HomeLayout) {
-    val apps = library.apps.associateBy { it.key.encode() }
+    val apps = remember(library.apps) { library.apps.associateBy { it.key.encode() } }
     val shown = home.suggestions.mapNotNull { apps[it.app] }.take(layout.suggestions)
     shown.chunked(layout.columns).forEach { row ->
         Row(Modifier.fillMaxWidth()) {
             row.forEach { app ->
-                AppTile(
-                    app = app,
-                    model = model,
-                    onClick = { model.launchApp(app.key) },
-                    onLongClick = { model.openMenu(app.key) },
-                    modifier = Modifier.weight(1f),
-                )
+                key(app.key) {
+                    AppTile(
+                        app = app,
+                        model = model,
+                        onClick = { model.launchApp(app.key) },
+                        onLongClick = { model.openMenu(app.key) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
             repeat(layout.columns - row.size) { Spacer(Modifier.weight(1f)) }
         }

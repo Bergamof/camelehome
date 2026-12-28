@@ -22,6 +22,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fr.camelehome.R
 import fr.camelehome.notifications.AppNotification
@@ -62,9 +65,11 @@ fun NotificationEntry(notification: AppNotification, source: NotificationSource,
 @Composable
 private fun NotificationButtons(notification: AppNotification, source: NotificationSource) {
     var replying by rememberSaveable(notification.id) { mutableStateOf<Int?>(null) }
+    var sent by rememberSaveable(notification.id) { mutableStateOf(false) }
     FlowRow(Modifier.padding(horizontal = 8.dp)) {
         notification.actions.forEach { action ->
             TextButton(onClick = {
+                sent = false
                 if (action.isReply) replying = action.index else source.act(notification.id, action.index)
             }) { Text(action.label) }
         }
@@ -73,7 +78,20 @@ private fun NotificationButtons(notification: AppNotification, source: Notificat
         }
     }
     val reply = notification.actions.firstOrNull { it.index == replying && it.isReply }
-    if (reply != null) ReplyField(notification, reply, source) { replying = null }
+    if (reply != null) {
+        ReplyField(notification, reply, source) {
+            replying = null
+            sent = true
+        }
+    }
+    if (sent) {
+        Text(
+            stringResource(R.string.reply_sent),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics {
+                liveRegion = LiveRegionMode.Polite
+            },
+        )
+    }
 }
 
 @Composable
@@ -92,7 +110,12 @@ private fun ReplyField(
             label = { Text(action.label) },
             isError = failed,
             supportingText = if (failed) {
-                { Text(stringResource(R.string.reply_failed)) }
+                {
+                    Text(
+                        stringResource(R.string.reply_failed),
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             } else {
                 null
             },

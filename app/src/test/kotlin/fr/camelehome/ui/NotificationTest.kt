@@ -82,6 +82,7 @@ class NotificationTest {
     fun `une réponse directe est envoyée`() {
         reply("Oui !")
         assertEquals(listOf<String?>("Oui !"), environment.notifications.replies)
+        waitFor("Réponse envoyée")
     }
 
     @Test

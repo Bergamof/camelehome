@@ -4,10 +4,8 @@ import fr.camelehome.context.DeviceContext
 import fr.camelehome.data.AppDatabase
 import fr.camelehome.data.SettingsStore
 import fr.camelehome.data.toDomain
-import fr.camelehome.data.toEntity
 import fr.camelehome.domain.AppInfo
 import fr.camelehome.domain.Card
-import fr.camelehome.domain.Place
 import fr.camelehome.domain.PlaceClusterer
 import fr.camelehome.domain.PlaceKind
 import fr.camelehome.domain.Posture
@@ -71,8 +69,8 @@ class HomeModel(
     private val mutex = Mutex()
     private val mutable = MutableStateFlow(HomeState())
     val state: StateFlow<HomeState> = mutable.asStateFlow()
+    private val places = PlaceTracker(db, device, history, mutable, clock)
     private var capacity = DEFAULT_CAPACITY
-    private var locatedAt = 0L
     private var resuming: Job? = null
     private var installed: Installed? = null
 
@@ -102,7 +100,9 @@ class HomeModel(
         resuming = scope.launch {
             history.importUsage(library.first { it.loaded }.apps)
             refresh()
-            if (locate()) refresh()
+            val started = clock()
+            // Une position tardive met le contexte à jour sans déplacer les icônes sous le doigt.
+            if (places.locate()) refresh(keepApps = clock() - started > QUICK_MS)
         }
     }
 
@@ -113,8 +113,7 @@ class HomeModel(
 
     /** L'historique vient d'être effacé : le lieu courant n'existe plus. */
     fun forgetPlace() {
-        locatedAt = 0
-        mutable.update { it.copy(placeId = null, placeKind = null, placeName = null) }
+        places.forget()
         scope.launch { refresh() }
     }
 
@@ -123,19 +122,19 @@ class HomeModel(
         scope.launch {
             // Le lecteur met un instant à publier son nouvel état.
             delay(MEDIA_DELAY_MS)
-            refresh()
+            refresh(keepApps = true)
         }
     }
 
     /** Ce que le launcher ouvre est enregistré avec son contexte, profil professionnel compris. */
     suspend fun record(app: String) = history.record(app)
 
-    private suspend fun refresh() = mutex.withLock {
+    private suspend fun refresh(keepApps: Boolean = false) = mutex.withLock {
         val data = library.value
-        if (data.loaded) withContext(Dispatchers.Default) { compute(data) }
+        if (data.loaded) withContext(Dispatchers.Default) { compute(data, keepApps) }
     }
 
-    private suspend fun compute(data: LibraryState) {
+    private suspend fun compute(data: LibraryState, keepApps: Boolean) {
         val now = history.situation()
         val byPackage = data.apps.groupBy { it.key.packageName }
         val defaults = installed(data).defaults.mapNotNull { byPackage[it]?.firstOrNull()?.key?.encode() } +
@@ -158,7 +157,7 @@ class HomeModel(
         val widgetOffers = offers(data, suggestions, installed(data).providers)
         mutable.update {
             it.copy(
-                suggestions = suggestions,
+                suggestions = it.suggestions.takeIf { shown -> keepApps && shown.isNotEmpty() } ?: suggestions,
                 widgetOffers = widgetOffers,
                 cards = cards,
                 scores = scores,
@@ -172,31 +171,12 @@ class HomeModel(
     private fun installed(data: LibraryState): Installed = installed?.takeIf { it.apps === data.apps }
         ?: Installed(data.apps, defaultPackages(), widgetProviders()).also { installed = it }
 
-    /** Retourne true si le lieu courant a changé. */
-    private suspend fun locate(): Boolean {
-        val time = clock()
-        val position = if (time - locatedAt < LOCATION_INTERVAL_MS) null else device.position()
-        if (position == null) return false
-        locatedAt = time
-        db.places().prune(time - HISTORY_MS)
-        val now = history.situation(time)
-        val places = db.places().all().map { it.toDomain() }
-        val place = PlaceClusterer.nearest(places, position.latitude, position.longitude)
-            ?: Place(0, position.latitude, position.longitude, samples = 0)
-        val updated = PlaceClusterer.absorb(place, position.latitude, position.longitude, now)
-        val inserted = db.places().upsert(updated.toEntity().copy(lastSeen = time))
-        val id = if (place.id == 0L) inserted else place.id
-        val changed = id != state.value.placeId
-        mutable.update { it.copy(placeId = id) }
-        return changed
-    }
-
     private class Installed(val apps: List<AppInfo>, val defaults: List<String>, val providers: List<WidgetProvider>)
 
     private companion object {
         const val DEFAULT_CAPACITY = 8
         const val MEDIA_DELAY_MS = 500L
-        const val LOCATION_INTERVAL_MS = 10 * 60_000L
+        const val QUICK_MS = 1_500L
         const val DAY_MS = 86_400_000L
         const val HISTORY_MS = 90 * DAY_MS
     }
