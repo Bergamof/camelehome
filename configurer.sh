@@ -259,7 +259,8 @@ telecharger() {
   besoin_github
   local repo execution temporaire
   repo=$(depot)
-  execution=$(gh run list -R "$repo" -w ci.yml -b main --status success -L 1 --json databaseId -q '.[0].databaseId')
+  # « --event push » écarte les pull requests, dont celles d'un fork depuis sa propre branche main.
+  execution=$(gh run list -R "$repo" -w ci.yml -b main --event push --status success -L 1 --json databaseId -q '.[0].databaseId')
   [[ -n $execution ]] || erreur "Aucune CI réussie sur main."
   temporaire=$(mktemp -d)
   info "Téléchargement de l'APK de la dernière CI réussie sur main…"

@@ -15,6 +15,8 @@ STUBS = {
     "gh": """
 case "$*" in
   "repo view"*) echo moi/depot ;;
+  "run list"*) echo 123 ;;
+  "run download"*) for dossier; do :; done; echo apk >"$dossier/app-debug.apk" ;;
   "secret set"*) cat >/dev/null ;;
   "secret list"*) echo "$SECRETS_EXISTANTS" ;;
   *"environments/release -q"*) exit 1 ;;
@@ -162,6 +164,13 @@ class ConfigurerTest(unittest.TestCase):
 
         self.assertEqual(0, resultat.returncode, resultat.stderr)
         self.assertIn("L'opération n'a pas abouti.", resultat.stderr)
+
+    def test_apk_de_ci_vient_seulement_d_un_push_sur_main(self):
+        resultat = self.lancer("apk", "ci")
+
+        self.assertEqual(0, resultat.returncode, resultat.stderr)
+        self.assertIn("run list -R moi/depot -w ci.yml -b main --event push --status success", self.appels())
+        self.assertTrue((self.dossier / "out" / "camelehome-debug.apk").exists())
 
     def test_paquets_du_sdk_identiques_au_dockerfile(self):
         script = (RACINE / "configurer.sh").read_text()
